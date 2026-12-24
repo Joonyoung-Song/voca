@@ -234,10 +234,20 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 #fMemo{resize:none;min-height:66px;line-height:1.55!important}
 .msg{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--pen)}
 .msg:empty{display:none}
-#fFix{margin-top:8px}
-#fFix p{margin:0;font-size:15px;line-height:1.45;color:var(--pen)}
-#fFix div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#fFix button{min-height:46px;padding:0 16px;border-radius:12px;background:var(--field);font:600 19px/1.2 var(--en)}
+.picks{margin-top:8px}
+.picks p{margin:0;font-size:15px;line-height:1.45;color:var(--pen)}
+.picks div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.picks div:empty{display:none}
+.picks button,.picks a{min-height:46px;padding:0 16px;border-radius:12px;background:var(--field);font-weight:600}
+.picks a{display:flex;align-items:center}
+.picks [lang=en]{font:600 19px/1.2 var(--en)}
+#fEnAi:not(.bad) p,#fKoAi:not(.bad) p{color:var(--soft)}
+.page .lab{display:flex;align-items:flex-end;justify-content:space-between;height:42px}
+.page .lab label{margin:0}
+.fill{position:relative;display:flex;align-items:center;gap:5px;height:36px;padding:0 12px 0 9px;border-radius:10px;background:var(--field);font-size:15px;font-weight:600}
+.fill::after{content:"";position:absolute;inset:-6px}
+.fill svg{width:17px;height:17px;stroke:var(--pen)}
+.fill:disabled{cursor:default;animation:wait 1.1s ease-in-out infinite alternate}
 #saveMore{width:100%;height:54px;margin-top:22px;border-radius:12px;background:var(--field);font-weight:700}
 #editOnly{margin-top:6px}
 #editOnly .miss{display:flex;align-items:center;gap:14px;margin-top:20px}
@@ -273,12 +283,14 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
       <h2 id="fTitle" tabindex="-1" aria-live="polite">새 단어</h2>
       <button type="submit">저장</button>
     </div>
-    <label for="fEn">영어</label>
+    <div class="lab"><label for="fEn">영어</label><button type="button" class="fill" id="fillEn" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>AI로 채우기</span></button></div>
     <input id="fEn" lang="en" placeholder="쓰거나, 키보드 마이크로 말하기" autocapitalize="none" autocorrect="on" autocomplete="off" spellcheck="true" enterkeyhint="next" aria-describedby="fErr fFix">
     <p class="msg" id="fErr" role="alert"></p>
-    <div id="fFix" aria-live="polite" hidden><p></p><div></div></div>
-    <label for="fKo">한글 뜻</label>
+    <div class="picks" id="fFix" aria-live="polite" hidden><p></p><div></div></div>
+    <div class="picks" id="fEnAi" aria-live="polite" hidden><p></p><div></div></div>
+    <div class="lab"><label for="fKo">한글 뜻</label><button type="button" class="fill" id="fillKo" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>AI로 채우기</span></button></div>
     <input id="fKo" autocomplete="off" autocorrect="off" enterkeyhint="done">
+    <div class="picks" id="fKoAi" aria-live="polite" hidden><p></p><div></div></div>
     <label for="fMemo">메모 (선택)</label>
     <textarea id="fMemo" rows="2" placeholder="예문, 발음, 외우는 요령"></textarea>
     <button type="button" id="saveMore">저장하고 하나 더</button>
@@ -305,7 +317,7 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
     <label for="kIn">API 키</label>
     <div class="paste"><input id="kIn" placeholder="여기에 붙여넣기" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="kErr"><button type="button" id="kPaste">붙여넣기</button></div>
     <p class="msg" id="kErr" role="alert"></p>
-    <p class="soft">키는 이 기기에만 저장되고 백업 파일에는 들어가지 않아요. 예문을 만들 때는 그 단어와 뜻이 Google로 전송돼요. 무료 키로 보낸 내용은 Google이 제품 개선에 쓸 수 있어요.</p>
+    <p class="soft">키는 이 기기에만 저장되고 백업 파일에는 들어가지 않아요. AI 버튼을 누르면 그 단어와 뜻이 Google로 전송돼요. 무료 키로 보낸 내용은 Google이 제품 개선에 쓸 수 있어요.</p>
   </form>
 </dialog>
 
@@ -316,7 +328,7 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
   <p class="soft" id="mLast"></p>
   <button class="main" id="backupBtn">백업 파일 저장</button>
   <button id="restoreBtn">백업 파일 불러오기</button>
-  <h3>AI 예문</h3>
+  <h3>AI</h3>
   <p id="mKey"></p>
   <div class="two"><button id="keyBtn"></button><button id="keyDel">키 지우기</button></div>
   <button class="plain" id="menuClose">닫기</button>
@@ -538,26 +550,26 @@ async function otherModels(key){                                // 기본 모델
   return (data.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent'))
     .map(m=>m.name.replace('models/','')).filter(n=>/^gemini-[\d.]+-flash(-lite)?$/.test(n)).sort((a,b)=>ver(b)-ver(a));
 }
-function readExample(d){                                        // 첫 줄 영어, 다음 줄 한글. 번호나 따옴표가 붙어 와도 걷어낸다
-  const t=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+const answer=d=>(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+function readExample(t){                                        // 첫 줄 영어, 다음 줄 한글. 번호나 따옴표가 붙어 와도 걷어낸다
   const lines=t.split('\n').map(l=>l.trim().replace(/^(?:[-*•]\s+|(?:line\s*)?\d[.):]\s*|(?:en|ko|english|korean|영어|한글|해석|번역)\s*[:：]\s*)+/i,'').replace(/^["“*_]+|["”*_]+$/g,'').trim()).filter(Boolean);
   const en=lines.find(l=>/[a-z]/i.test(l)&&!/[가-힣]/.test(l)), ko=lines.find(l=>/[가-힣]/.test(l));
   return en&&ko&&en.length<300&&ko.length<300?{en,ko}:null;
 }
-async function makeExample(w,seen){
-  const ask=[
-    'You write example sentences for a Korean adult who is learning English.',
-    'Word or phrase: '+JSON.stringify(w.en),
-    w.ko?'Meaning the learner saved, in Korean: '+JSON.stringify(w.ko):'Use its most common meaning.',
-    'Write ONE natural English sentence that uses it in that meaning, from daily life or work.',
-    'Keep it short: 12 words or fewer, with easy words around it. An inflected form is fine.',
-    'Do not mention real people, companies or events.',
-    ...(seen.length?['Make it clearly different from: '+JSON.stringify(seen)]:[]),
-    'Then translate the sentence into natural Korean.',
-    'Reply with exactly two lines and nothing else: the English sentence, then the Korean translation.',
-  ].join('\n');
-  const key=aiKey(), tried=new Set(), todo=[...new Set([ui.aiModel,...MODELS].filter(Boolean))];
-  let searched=false, full=false, none=false, odd=false, last=null;
+const makeExample=(w,seen)=>askAi([
+  'You write example sentences for a Korean adult who is learning English.',
+  'Word or phrase: '+JSON.stringify(w.en),
+  w.ko?'Meaning the learner saved, in Korean: '+JSON.stringify(w.ko):'Use its most common meaning.',
+  'Write ONE natural English sentence that uses it in that meaning, from daily life or work.',
+  'Keep it short: 12 words or fewer, with easy words around it. An inflected form is fine.',
+  'Do not mention real people, companies or events.',
+  ...(seen.length?['Make it clearly different from: '+JSON.stringify(seen)]:[]),
+  'Then translate the sentence into natural Korean.',
+  'Reply with exactly two lines and nothing else: the English sentence, then the Korean translation.',
+],readExample,'이번에는 예문을 제대로 받지 못했어요. 다시 눌러 주세요.');
+async function askAi(lines,read,again){                         // 물어보고 read로 읽는다. 한도 초과나 없어진 모델이면 다른 모델로
+  const ask=lines.join('\n'), key=aiKey(), tried=new Set(), todo=[...new Set([ui.aiModel,...MODELS].filter(Boolean))];
+  let searched=false, full=false, none=false, garbled=false, last=null;
   for(;;){
     if(!todo.length){
       if(searched||full) break;
@@ -568,13 +580,13 @@ async function makeExample(w,seen){
     const r=last=await gemini(`models/${m}:generateContent`,key,{contents:[{role:'user',parts:[{text:ask}]}]});
     const no=keyProblem(r,'키를 다시 넣어 주세요.'); if(no) throw no;
     if(r.status===200){
-      const out=readExample(r.data);
+      const out=read(answer(r.data));
       if(out){if(ui.aiModel!==m){ui.aiModel=m;saveUi()}return out}
-      odd=true; break;
+      garbled=true; break;
     }
     if(r.status===429){full=true;if(said(r,'limit: 0')) none=true}
   }
-  if(odd) throw new AiError('이번에는 예문을 제대로 받지 못했어요. 다시 눌러 주세요.');
+  if(garbled) throw new AiError(again);
   if(none) throw new AiError('이 키의 프로젝트에는 무료 한도가 없어요. Google AI Studio에서 새 프로젝트로 키를 만들어 넣어 주세요.',true);
   if(full) throw new AiError('무료 사용 한도에 닿았어요. 잠시 뒤 다시 눌러 주세요.');
   throw new AiError('AI 서버가 요청을 처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.'+(last?detail(last):''));
@@ -600,14 +612,14 @@ const repaintAi=w=>{const li=rowOf(w);if(li) paintAi(li,w)};
 async function aiDo(w,act){
   const s=ai.get(w.id), seen=s?.seen||[];
   if(act==='close'){ai.delete(w.id);repaintAi(w)}
-  else if(act==='key') openKey(w);
+  else if(act==='key') openKey(()=>byId.has(w.id)&&aiDo(w,'make'));
   else if(act==='save'){
     const old=w.memo; w.memo=(old?old+'\n\n':'')+s.en+'\n'+s.ko;
     if(!save()){w.memo=old;return}
     ai.delete(w.id); const li=rowOf(w); if(li) paint(li,w);
     toast('메모에 저장했어요.','되돌리기',()=>{w.memo=old;save();const li=rowOf(w);if(li) paint(li,w)});
   }
-  else if(!aiKey()) openKey(w);
+  else if(!aiKey()) openKey(()=>byId.has(w.id)&&aiDo(w,'make'));
   else{
     const mine={state:'wait',seen}; ai.set(w.id,mine); repaintAi(w);
     let next;
@@ -618,12 +630,12 @@ async function aiDo(w,act){
 }
 
 /* 키 넣기: 저장하기 전에 Google에 맞는 키인지 물어본다 */
-const keyDlg=$('key'); let keyFor=null;
-function openKey(w=null){
-  keyFor=w; $('kIn').value=''; $('kErr').textContent='';
+const keyDlg=$('key'); let keyThen=null;
+function openKey(then=null){
+  keyThen=then; $('kIn').value=''; $('kErr').textContent='';
   keyDlg.showModal(); lock(true); $('kTitle').focus();
 }
-keyDlg.addEventListener('close',()=>lock(false));
+keyDlg.addEventListener('close',()=>lock(form.open));
 $('kCancel').onclick=()=>keyDlg.close();
 $('kPaste').onclick=async()=>{
   try{const t=(await navigator.clipboard.readText()).trim();if(t){$('kIn').value=t;$('kErr').textContent=''}else $('kErr').textContent='복사한 내용이 없어요. 키를 먼저 복사해 주세요.'}
@@ -640,8 +652,7 @@ keyDlg.querySelector('form').addEventListener('submit',async e=>{
     if(no&&!no.link) throw no;                                  // 휴대폰 확인만 남은 키는 저장하고, 예문을 만들 때 링크로 안내한다
     if(!no&&r.status!==200) throw new AiError('키를 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'+detail(r));
     memKey=k; store.set(KEY.ai,k); $('kIn').value='';
-    const w=keyFor; keyDlg.close(); toast('키를 저장했어요.');
-    if(w&&byId.has(w.id)) aiDo(w,'make');
+    const then=keyThen; keyDlg.close(); toast('키를 저장했어요.'); then?.();
   }catch(err){$('kErr').textContent=err instanceof AiError?err.message:'키를 확인하지 못했어요. 다시 눌러 주세요.'}
   finally{b.disabled=false;b.textContent='저장'}
 });
@@ -767,9 +778,9 @@ function openForm(w=null,{focus,draft}={}){
   (focus==='memo'?fMemo:w?$('fTitle'):fEn).focus();
   if(focus==='memo') fMemo.setSelectionRange(fMemo.value.length,fMemo.value.length);
   before=JSON.stringify(w?{id:w.id,en:w.en,ko:w.ko,memo:w.memo,miss:String(w.miss)}:{id:null,en:'',ko:'',memo:'',miss:'0'});
-  asIs=''; grow(); check(); spell(true);
+  asIs=''; grow(); check(); spell(true); resetFill();
 }
-function closeForm(){form.close();lock(false);store.del(KEY.draft);editing=null}
+function closeForm(){filling=null;form.close();lock(false);store.del(KEY.draft);editing=null}
 function cancelForm(){
   const w=editing, draft=fields(), dirty=JSON.stringify(draft)!==before;
   closeForm();
@@ -791,7 +802,7 @@ function showOdd(msg){
   box.firstElementChild.textContent=msg;
   box.lastElementChild.replaceChildren(...odd.list.map(w=>{
     const b=el('button',w), {at,len}=odd; b.type='button'; b.lang='en';
-    b.onclick=()=>{fEn.value=fEn.value.slice(0,at)+w+fEn.value.slice(at+len);check();spell(true);keepDraft()};
+    b.onclick=()=>{fEn.value=fEn.value.slice(0,at)+w+fEn.value.slice(at+len);check();spell(true);fillButtons();keepDraft()};
     return b;
   }));
 }
@@ -817,7 +828,7 @@ function submit(more){
   refresh({keep:true});
   if(more){
     if(document.activeElement===fEn) fKo.focus();               // 아이폰 자동 수정이 빈 칸에 되살아나지 않게 먼저 옮긴다
-    fEn.value=fKo.value=fMemo.value=''; asIs=''; grow(); check(); spell(true);
+    fEn.value=fKo.value=fMemo.value=''; asIs=''; grow(); check(); spell(true); resetFill();
     store.del(KEY.draft);
     $('fTitle').textContent=`‘${en}’ 저장했어요`;
     fEn.focus(); form.scrollTop=0;
@@ -828,6 +839,80 @@ vv?.addEventListener('resize',()=>{
   const up=vv.scale<1.05&&vv.height<innerHeight-80;
   root.style.setProperty('--kb',up?innerHeight-vv.height+'px':'0px');
 });
+/* 빈칸 채우기: 영어만 있으면 한글 뜻을, 한글만 있으면 영어를 AI가 채운다 */
+const FILL={ko:{from:fEn,to:fKo,btn:$('fillKo'),note:$('fKoAi')},en:{from:fKo,to:fEn,btn:$('fillEn'),note:$('fEnAi')}};
+let filling=null;
+const peel=t=>t.replace(/’/g,"'").replace(/^(?:[-*•]\s+|\d[.)]\s+|(?:korean|english|meaning|뜻|의미|한글|한국어|영어)\s*[:：]\s*)+/i,'').replace(/^["“'*_]+|["”'*_.。]+$/g,'').trim();
+const oneLine=t=>peel(t.split('\n').map(l=>l.trim()).find(Boolean)||'');
+const askMeaning=en=>askAi([
+  'You fill in the English vocabulary notebook of a Korean adult.',
+  'English word or phrase: '+JSON.stringify(en),
+  'Give its Korean meaning as a concise English-Korean dictionary would: the 1 to 3 most common senses, most common first, separated by ", ".',
+  'Match the part of speech in Korean. Keep the whole line under 30 characters.',
+  'If it is misspelled, give the meaning of the word that was clearly intended.',
+  'Reply with that one line in Korean only. No English, numbering or explanation.',
+  'If it is not an English expression at all, reply with only a question mark.',
+],t=>{
+  const a=oneLine(t);
+  if(a==='?') throw new AiError('뜻을 찾지 못했어요. 영어 철자를 확인해 주세요.');
+  return /[가-힣]/.test(a)&&a.length<=80?a:null;
+},'이번에는 뜻을 제대로 받지 못했어요. 다시 눌러 주세요.');
+const askEnglish=ko=>askAi([
+  'You fill in the English vocabulary notebook of a Korean adult.',
+  'Korean word or phrase: '+JSON.stringify(ko),
+  'Give the English words or phrases the learner is most likely looking for, best first, up to 4, separated by " | ".',
+  'Use the dictionary form and American spelling, in lowercase unless it is a proper name.',
+  'Reply with that one line only. No Korean, numbering or explanation.',
+  'If it has no meaning, reply with only a question mark.',
+],t=>{
+  const a=oneLine(t);
+  if(a==='?') throw new AiError('맞는 영어를 찾지 못했어요. 한글 뜻을 조금 다르게 적어 보세요.');
+  const list=[...new Set(a.split(/\s*[|,;/]\s*/).map(peel).filter(w=>/^[A-Za-z][A-Za-z' .-]{0,39}$/.test(w)))].slice(0,4);
+  return list.length?list:null;
+},'이번에는 영어를 제대로 받지 못했어요. 다시 눌러 주세요.');
+function fillButtons(){                                         // 한쪽만 적혀 있을 때, 비어 있는 칸 옆에만 보인다
+  for(const [side,f] of Object.entries(FILL)){
+    const busy=filling?.side===side;
+    f.btn.hidden=!(text(f.from.value)&&!text(f.to.value));
+    f.btn.disabled=busy; f.btn.lastElementChild.textContent=busy?'채우는 중':'AI로 채우기';
+  }
+}
+function fillNote(side,msg='',list=[],err){
+  const box=FILL[side].note, row=box.lastElementChild;
+  box.hidden=!msg; box.classList.toggle('bad',!!err); box.firstElementChild.textContent=msg;
+  row.replaceChildren(...list.map((w,i)=>{                      // 다른 후보: 누르면 지금 단어와 자리를 바꾼다
+    const b=el('button',w); b.type='button'; b.lang='en';
+    b.onclick=()=>{const now=text(fEn.value);fEn.value=w;fillNote(side,msg,list.map((x,j)=>j===i?now:x));check();spell(true);keepDraft()};
+    return b;
+  }));
+  if(err?.link){const a=el('a','Google에서 확인하기');a.href=err.link;a.target='_blank';a.rel='noopener';row.append(a)}
+  if(err?.key){const b=el('button','키 다시 넣기');b.type='button';b.onclick=()=>openKey(()=>fill(side));row.append(b)}
+}
+async function fill(side){
+  const f=FILL[side], q=text(f.from.value);
+  if(!aiKey()){openKey(()=>fill(side));return}
+  const mine=filling={side}; fillNote(side); fillButtons();
+  let got, err;
+  try{got=await (side==='ko'?askMeaning(q):askEnglish(q))}
+  catch(e){err=e instanceof AiError?e:new AiError('채우지 못했어요. 다시 눌러 주세요.')}
+  if(filling!==mine) return;                                    // 그사이 창을 닫았거나 다시 열었으면 버린다
+  filling=null;
+  if(text(f.from.value)===q&&!text(f.to.value)){                // 기다리는 동안 직접 적었으면 덮어쓰지 않는다
+    if(err) fillNote(side,err.message,[],err);
+    else if(side==='ko'){fKo.value=got;fillNote(side,'AI가 채운 뜻이에요. 맞는지 확인해 주세요.')}
+    else{
+      fEn.value=got[0]; check(); spell(true);
+      fillNote(side,got.length>1?'AI가 고른 단어예요. 찾던 말이 아니면 아래에서 바꾸세요.':'AI가 고른 단어예요. 맞는지 확인해 주세요.',got.slice(1));
+    }
+    keepDraft();
+  }
+  fillButtons();
+}
+const resetFill=()=>{filling=null;fillNote('ko');fillNote('en');fillButtons()};
+$('fillKo').onclick=()=>fill('ko');
+$('fillEn').onclick=()=>fill('en');
+for(const id of ['fillKo','fillEn','fEnAi','fKoAi']) $(id).addEventListener('mousedown',e=>e.preventDefault());
+
 form.querySelector('form').addEventListener('submit',e=>{e.preventDefault();submit(false)});
 form.addEventListener('cancel',e=>{e.preventDefault();cancelForm()});
 form.addEventListener('input',e=>{                              // 사전 앱에 다녀와도 입력하던 내용이 남도록 임시 저장
@@ -835,6 +920,7 @@ form.addEventListener('input',e=>{                              // 사전 앱에
   if(e.target===fMemo) grow();
   $('fTitle').textContent=editing?'단어 수정':'새 단어';
   keepDraft();
+  if(e.target===fEn||e.target===fKo){fillNote('ko');fillNote('en');fillButtons()}
   if(e.target===fEn){if(odd) showOdd('');odd=null;clearTimeout(spellTimer);spellTimer=setTimeout(spell,450)}
 });
 fEn.addEventListener('blur',()=>spell(true));
@@ -855,7 +941,7 @@ $('menuBtn').onclick=()=>{
   $('mLast').textContent=ui.backupAt?`마지막 백업: ${day(ui.backupAt)}`:'아직 백업한 적이 없어요.';
   $('backupBtn').disabled=demo();
   const k=aiKey();
-  $('mKey').textContent=k?`키가 저장되어 있어요. 끝 네 글자는 ${k.slice(-4)}예요.`:'단어를 눌러 연 뒤 ‘AI 예문’을 누르면 짧은 예문을 만들어 줘요. Google의 무료 키가 필요해요.';
+  $('mKey').textContent=k?`키가 저장되어 있어요. 끝 네 글자는 ${k.slice(-4)}예요.`:'단어를 넣을 때 빈칸을 채워 주고, 짧은 예문도 만들어 줘요. Google의 무료 키가 필요해요.';
   $('keyBtn').textContent=k?'키 바꾸기':'Gemini 키 넣기'; $('keyDel').hidden=!k;
   menu.showModal(); lock(true); $('mTitle').focus();
 };
@@ -945,13 +1031,22 @@ if(installed) navigator.storage?.persist?.().catch(()=>{});     // 저장 공간
   }
 }
 
+let touched=false, ready=false;
+for(const t of ['pointerdown','keydown']) addEventListener(t,()=>{touched=true},{once:true,capture:true});
+function newVersion(){                                          // 안 만졌으면 바로 새 버전으로, 쓰는 중이면 앱에 다시 돌아올 때
+  const free=!document.querySelector('dialog[open]'), now=Date.now();
+  if(free&&(!touched||ready)&&!(now-ui.reloadAt<6e4)){ui.reloadAt=now;saveUi();location.reload();return}
+  if(!ready) toast('새 버전이 준비됐어요.','적용',()=>location.reload());
+  ready=true;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready) newVersion()});
 try{                                                            // 인터넷 없이도 열리게 하는 sw.js 등록. 미리보기에서는 막혀 있어 건너뛴다
   const sw=isSecureContext&&/^https?:$/.test(location.protocol)&&navigator.serviceWorker;
   sw?.register('sw.js').then(()=>{                              // 아이폰 사파리로 열었을 때만 홈 화면 추가를 안내
     if(!installed&&navigator.standalone===false&&!ui.noInstall) $('install').hidden=false;
   }).catch(()=>{});
   sw?.addEventListener('message',e=>{
-    if(e.data==='updated') toast('새 버전이 준비됐어요.','적용',()=>location.reload());
+    if(e.data==='updated') newVersion();
   });
 }catch{}
 }
