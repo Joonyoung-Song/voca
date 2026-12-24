@@ -165,6 +165,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .aiOut .soft{margin-top:6px;font-size:14px;color:var(--soft)}
 .aiOut div{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
 .aiOut button{min-height:46px;font-weight:600;color:var(--soft)}
+.aiOut a{display:flex;align-items:center;min-height:46px;font-weight:700;color:var(--pen);text-underline-offset:3px}
 .aiOut button:first-child{font-weight:700;color:var(--pen)}
 .aiOut .wait{padding-bottom:10px;animation:wait 1.1s ease-in-out infinite alternate}
 @keyframes wait{to{opacity:.45}}
@@ -241,6 +242,8 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 #fInfo{margin:16px 0 0;font-size:15px;color:var(--soft)}
 .page ol{margin:18px 0 0;padding-inline-start:24px;line-height:1.55}
 .page li{padding-block:3px}
+.paste{display:flex;align-items:flex-end;gap:10px}
+.paste button{flex:none;height:44px;padding:0 16px;border-radius:12px;background:var(--field);font-weight:600}
 .page a{color:var(--pen);font-weight:700;text-underline-offset:3px}
 .page .soft{margin:18px 0 0;font-size:15px;line-height:1.55;color:var(--soft)}
 #delBtn{min-height:48px;margin-top:14px;font-weight:600;color:var(--pen)}
@@ -290,11 +293,12 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
       <button type="submit" id="kSave">저장</button>
     </div>
     <ol>
-      <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>를 열어 개인 계정으로 로그인하고, API 키를 만들어 복사하세요.</li>
-      <li>아래 칸에 붙여넣고 저장을 누르세요. 한 번만 하면 돼요.</li>
+      <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>를 열어 개인 계정으로 로그인하세요.</li>
+      <li>목록에 있는 키를 복사하세요. 키가 없으면 Create API key로 만드세요.</li>
+      <li>여기로 돌아와 붙여넣고 저장을 누르세요. 한 번만 하면 돼요.</li>
     </ol>
     <label for="kIn">API 키</label>
-    <input id="kIn" placeholder="여기에 붙여넣기" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="kErr">
+    <div class="paste"><input id="kIn" placeholder="여기에 붙여넣기" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="kErr"><button type="button" id="kPaste">붙여넣기</button></div>
     <p class="msg" id="kErr" role="alert"></p>
     <p class="soft">키는 이 기기에만 저장되고 백업 파일에는 들어가지 않아요. 예문을 만들 때는 그 단어와 뜻이 Google로 전송돼요. 무료 키로 보낸 내용은 Google이 제품 개선에 쓸 수 있어요.</p>
   </form>
@@ -501,7 +505,7 @@ const MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash'];     // 앞에서부�
 const ai=new Map();                                             // 단어 id → 만드는 중이거나 만든 예문
 const aiKey=()=>store.get(KEY.ai)||memKey;
 let memKey='';
-class AiError extends Error{constructor(msg,key){super(msg);this.key=key}}
+class AiError extends Error{constructor(msg,key,link){super(msg);this.key=key;this.link=link}}
 
 async function gemini(path,key,data){
   const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),25000);
@@ -514,7 +518,16 @@ async function gemini(path,key,data){
     throw new AiError('AI 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
   }finally{clearTimeout(timer)}
 }
-const badKey=r=>r.status===401||r.status===403||(r.status===400&&JSON.stringify(r.data).includes('API_KEY'));
+const said=(r,s)=>JSON.stringify(r.data).includes(s);
+function keyProblem(r,again){                                   // 키나 프로젝트 문제면 무엇을 해야 하는지 알려 준다
+  if(said(r,'VERIFICATION_REQUIRED')){
+    const link=JSON.stringify(r.data).match(/https:\/\/[a-z.]+\.google(?:\.com|\.dev)\/[^\s"'<>\\)]*/)?.[0].replace(/[.,]+$/,'');
+    return new AiError('키는 맞지만 Google이 휴대폰 확인을 한 번 요구해요. 아래 링크에서 Verify를 마친 뒤 다시 시도해 주세요.',false,link||'https://aistudio.google.com/app/apikey');
+  }
+  if(r.status===401||(r.status===400&&said(r,'API_KEY'))) return new AiError(`Google이 이 키를 받아들이지 않았어요. ${again} 방금 만든 키라면 1분쯤 뒤에 다시 해 보세요.`,true);
+  if(r.status===403) return new AiError('이 키로는 Gemini를 쓸 권한이 없어요. Google AI Studio에서 새 키를 만들어 넣어 주세요.'+detail(r),true);
+}
+const detail=r=>r.data?.error?.message?` (Google 응답: ${String(r.data.error.message).slice(0,160)})`:` (오류 ${r.status})`;
 async function otherModels(key){                                // 기본 모델이 없어졌을 때: 이 키로 쓸 수 있는 최신 Flash 계열
   const {data}=await gemini('models?pageSize=200',key), ver=n=>parseFloat(n.slice(7));
   return (data.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent'))
@@ -539,7 +552,7 @@ async function makeExample(w,seen){
     'Reply with exactly two lines and nothing else: the English sentence, then the Korean translation.',
   ].join('\n');
   const key=aiKey(), tried=new Set(), todo=[...new Set([ui.aiModel,...MODELS].filter(Boolean))];
-  let searched=false, full=false, odd=false, last=null;
+  let searched=false, full=false, none=false, odd=false, last=null;
   for(;;){
     if(!todo.length){
       if(searched||full) break;
@@ -548,17 +561,18 @@ async function makeExample(w,seen){
     }
     const m=todo.shift(); tried.add(m);
     const r=last=await gemini(`models/${m}:generateContent`,key,{contents:[{role:'user',parts:[{text:ask}]}]});
-    if(badKey(r)) throw new AiError('Google이 이 키를 받아들이지 않았어요. 키를 다시 넣어 주세요.',true);
+    const no=keyProblem(r,'키를 다시 넣어 주세요.'); if(no) throw no;
     if(r.status===200){
       const out=readExample(r.data);
       if(out){if(ui.aiModel!==m){ui.aiModel=m;saveUi()}return out}
       odd=true; break;
     }
-    if(r.status===429) full=true;
+    if(r.status===429){full=true;if(said(r,'limit: 0')) none=true}
   }
   if(odd) throw new AiError('이번에는 예문을 제대로 받지 못했어요. 다시 눌러 주세요.');
+  if(none) throw new AiError('이 키의 프로젝트에는 무료 한도가 없어요. Google AI Studio에서 새 프로젝트로 키를 만들어 넣어 주세요.',true);
   if(full) throw new AiError('무료 사용 한도에 닿았어요. 잠시 뒤 다시 눌러 주세요.');
-  throw new AiError('AI 서버가 응답하지 않아요. 잠시 뒤 다시 눌러 주세요.'+(last?` (오류 ${last.status})`:''));
+  throw new AiError('AI 서버가 요청을 처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.'+(last?detail(last):''));
 }
 function paintAi(li,w){
   const s=ai.get(w.id), out=li.querySelector('.aiOut'), make=li.querySelector('.aiBtn');
@@ -570,7 +584,11 @@ function paintAi(li,w){
   if(s.state==='done'){
     p('q',s.en).lang='en'; p('a',s.ko); p('soft','AI가 만든 문장이라 틀릴 수 있어요.');
     btn('save','메모에 저장'); btn('make','다시 만들기');
-  }else{p('a',s.msg);btn(s.key?'key':'make',s.key?'키 다시 넣기':'다시 시도')}
+  }else{
+    p('a',s.msg);
+    if(s.link){const a=el('a','Google에서 확인하기');a.href=s.link;a.target='_blank';a.rel='noopener';box.append(a)}
+    btn(s.key?'key':'make',s.key?'키 다시 넣기':'다시 시도');
+  }
   btn('close','닫기'); out.append(box);
 }
 const repaintAi=w=>{const li=rowOf(w);if(li) paintAi(li,w)};
@@ -589,7 +607,7 @@ async function aiDo(w,act){
     const mine={state:'wait',seen}; ai.set(w.id,mine); repaintAi(w);
     let next;
     try{const o=await makeExample(w,seen);next={state:'done',...o,seen:[...seen,o.en].slice(-5)}}
-    catch(e){next={state:'fail',msg:e instanceof AiError?e.message:'예문을 만들지 못했어요. 다시 눌러 주세요.',key:e.key,seen}}
+    catch(e){next={state:'fail',msg:e instanceof AiError?e.message:'예문을 만들지 못했어요. 다시 눌러 주세요.',key:e.key,link:e.link,seen}}
     if(ai.get(w.id)===mine){ai.set(w.id,next);repaintAi(w)}
   }
 }
@@ -602,6 +620,10 @@ function openKey(w=null){
 }
 keyDlg.addEventListener('close',()=>lock(false));
 $('kCancel').onclick=()=>keyDlg.close();
+$('kPaste').onclick=async()=>{
+  try{const t=(await navigator.clipboard.readText()).trim();if(t){$('kIn').value=t;$('kErr').textContent=''}else $('kErr').textContent='복사한 내용이 없어요. 키를 먼저 복사해 주세요.'}
+  catch{$('kErr').textContent='여기서는 버튼으로 붙여넣을 수 없어요. 칸을 길게 눌러 붙여넣어 주세요.';$('kIn').focus()}
+};
 keyDlg.querySelector('form').addEventListener('submit',async e=>{
   e.preventDefault();
   const k=$('kIn').value.trim(), b=$('kSave');
@@ -609,8 +631,9 @@ keyDlg.querySelector('form').addEventListener('submit',async e=>{
   b.disabled=true; b.textContent='확인 중'; $('kErr').textContent='';
   try{
     const r=await gemini('models?pageSize=1',k);
-    if(badKey(r)) throw new AiError('Google이 이 키를 받아들이지 않았어요. 빠진 글자가 없는지 확인해 주세요.');
-    if(r.status!==200) throw new AiError(`키를 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요. (오류 ${r.status})`);
+    const no=keyProblem(r,'빠진 글자가 없는지 확인해 주세요.');
+    if(no&&!no.link) throw no;                                  // 휴대폰 확인만 남은 키는 저장하고, 예문을 만들 때 링크로 안내한다
+    if(!no&&r.status!==200) throw new AiError('키를 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'+detail(r));
     memKey=k; store.set(KEY.ai,k); $('kIn').value='';
     const w=keyFor; keyDlg.close(); toast('키를 저장했어요.');
     if(w&&byId.has(w.id)) aiDo(w,'make');
