@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>단어장</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="한글을 보고 영어를 떠올리는 영어 단어장">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1b1a" media="(prefers-color-scheme: dark)">
+<!-- 홈 화면에 추가했을 때 주소창 없이 앱처럼 열리게 하는 설정 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="단어장">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+/* 종이 위에 빨간 암기 시트를 덮은 단어장. 색은 종이, 먹, 빨간펜 세 가지만 쓴다. */
+:root{
+  color-scheme:light dark;
+  --paper:#ffffff; --ink:#1b1613; --soft:#6b635d; --line:#e6e1dc; --field:#f3f0ed;
+  --pen:#c9301a; --on:#d4371f; --sheet:#ee7866; --sheet-ink:#3a1008; --sheet-line:rgba(255,255,255,.42);
+  --shadow:0 6px 20px rgba(27,22,19,.28);
+  --kr:-apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;
+  --en:ui-serif,"New York",Georgia,"Noto Serif","Times New Roman",serif;
+  --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#1c1b1a; --ink:#f3efeb; --soft:#aaa29b; --line:#35322f; --field:#2a2826;
+    --pen:#ff8d78; --on:#b23c28; --sheet:#a04537; --sheet-ink:#ffffff; --sheet-line:rgba(0,0,0,.28); --shadow:0 6px 20px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding:calc(var(--top) + 116px) 0 calc(var(--bot) + 92px)}
+html.lock{overflow:hidden}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 var(--kr);word-break:keep-all;overflow-wrap:break-word;min-height:100dvh;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--top);background:var(--paper);z-index:6}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px;border-radius:6px}
+h1:focus,h2:focus{outline:0}
+svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#app{max-width:680px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-mode="hide-en">
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-mix" viewBox="0 0 24 24"><path d="M3 7h3.500c5 0 5.500 10 10.500 10h3M3 17h3.500c1.600 0 2.700-1 3.600-2.400M13.300 9.600C14.200 8.100 15.300 7 17 7h3M17.500 4.300 20.200 7l-2.700 2.700M17.500 14.300l2.700 2.700-2.700 2.700"/></symbol>
+  <symbol id="i-o" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18.500 4 5.500 20"/></symbol>
+</svg>
+
+<div id="app">
+
+<style>
+#head{display:flex;align-items:center;gap:4px;padding:calc(var(--top) + 8px) 8px 4px 18px;min-height:calc(var(--top) + 60px)}
+#head h1{margin:0;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+#count{margin:7px auto 0 9px;font-size:17px;color:var(--soft);font-variant-numeric:tabular-nums}
+.icon{width:46px;height:46px;display:grid;place-items:center;border-radius:50%}
+.icon:active{background:var(--field)}
+#find{display:flex;align-items:center;gap:6px;padding:calc(var(--top) + 8px) 8px 4px 18px;min-height:calc(var(--top) + 60px)}
+#find input{flex:1;min-width:0;height:46px;font:inherit;color:var(--ink);background:var(--field);border:0;border-radius:12px;padding:0 14px;appearance:none;-webkit-appearance:none}
+#find input::placeholder,#form textarea::placeholder{color:var(--soft);opacity:1}
+#find input:focus-visible{outline-width:2px;outline-offset:0;border-radius:12px}
+#find button{padding:0 12px;height:46px;font-weight:600}
+.notice{margin:6px 18px 10px;padding:12px 14px;border-radius:12px;background:var(--field);font-size:15px;line-height:1.5}
+.notice p{margin:0}
+.notice button{font-weight:700;color:var(--pen);min-height:44px;margin:0 0 -10px}
+</style>
+<header id="head">
+  <h1 tabindex="-1">단어장</h1><span id="count"></span>
+  <button class="icon" id="findBtn" aria-label="단어 찾기"><svg class="i"><use href="#i-find"/></svg></button>
+  <button class="icon" id="menuBtn" aria-label="백업"><svg class="i"><use href="#i-more"/></svg></button>
+</header>
+<form id="find" role="search" hidden>
+  <input id="q" type="search" placeholder="영어, 한글, 메모에서 찾기" aria-label="단어 찾기" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
+  <button type="button" id="findClose">닫기</button>
+</form>
+<div class="notice" id="install" hidden>
+  <p>홈 화면에 추가하면 앱처럼 바로 열려요. 공유 버튼(안 보이면 주소창 옆 ‘…’ 안)에서 ‘홈 화면에 추가’를 누르세요.<br>단어는 <b>추가한 뒤 홈 화면 앱에서</b> 등록하세요. 지금 여기서 넣은 단어는 옮겨지지 않아요.</p>
+  <button id="installClose">안내 닫기</button>
+</div>
+<div class="notice" id="warn" role="alert" hidden><p></p></div>
+
+<style>
+#tools,.pair{-webkit-user-select:none;user-select:none}
+#tools{position:sticky;top:var(--top);z-index:5;background:var(--paper)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 18px 0;background:var(--field);border-radius:12px}
+.seg button{height:46px;border-radius:12px;font-weight:600;font-size:16px;color:var(--soft);transition:background-color .2s,color .2s}
+.seg button[aria-pressed=true]{background:var(--on);color:#fff}
+.seg button[data-mode=all][aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.sorts{display:flex;justify-content:space-between;padding:0 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1.5px solid var(--ink)}
+.sorts::-webkit-scrollbar{display:none}
+.sorts button{flex:none;display:flex;align-items:center;gap:5px;height:48px;padding:0 8px;font-size:16px;color:var(--soft);white-space:nowrap}
+.sorts button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.sorts svg{width:17px;height:17px;display:none}
+.sorts button[aria-pressed=true] svg{display:block}
+</style>
+<div id="tools">
+  <div class="seg" role="group" aria-label="가리기">
+    <button data-mode="hide-en" aria-pressed="true">영어 가리기</button>
+    <button data-mode="hide-ko" aria-pressed="false">한글 가리기</button>
+    <button data-mode="all" aria-pressed="false">모두 보기</button>
+  </div>
+  <div class="sorts" role="group" aria-label="정렬">
+    <button data-sort="new" aria-pressed="true">최신순</button>
+    <button data-sort="old" aria-pressed="false">오래된순</button>
+    <button data-sort="miss" aria-pressed="false">많이 틀린순</button>
+    <button data-sort="rand" aria-pressed="false">랜덤순<svg class="i" aria-hidden="true"><use href="#i-mix"/></svg></button>
+  </div>
+</div>
+
+<style>
+#list{list-style:none;margin:0;padding:0}
+.word{position:relative;overflow:hidden;box-shadow:inset 0 -1px var(--line)}
+.pair{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;width:100%;min-height:72px;text-align:start;overflow:hidden}
+.pair:focus-visible{outline-offset:-3px}
+.ko,.en{grid-row:1;align-self:center;padding:15px 12px 15px 18px;overflow-wrap:anywhere}
+.ko{grid-column:1;font-weight:600;font-size:18px;line-height:1.4;word-break:keep-all}
+.en{grid-column:2;font:600 21px/1.28 var(--en)}
+.none{color:var(--soft);font-weight:400}
+.tags{grid-row:2;grid-column:1;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin-top:-9px;padding:0 12px 13px 18px;font-size:14px;line-height:1.4;color:var(--soft)}
+.tags:empty{display:none}
+.tags b{color:var(--pen);font-weight:600}
+.tags svg{width:18px;height:18px;margin:0 -5px 0 -2px;stroke:var(--pen);stroke-width:2.600}
+[data-mode=hide-ko] .tags{grid-column:2}
+.fresh svg{stroke-dasharray:60;animation:draw .38s ease-out}
+@keyframes draw{from{stroke-dashoffset:60}}
+
+/* 빨간 암기 시트: 가리는 쪽 열을 덮고, 단어를 누르면 그 줄만 걷힌다 */
+.sheet{position:absolute;inset:0 0 0 50%;display:grid;place-items:center;background:var(--sheet);color:var(--sheet-ink);box-shadow:inset 0 -1px var(--sheet-line);transition:transform .3s cubic-bezier(.3,.7,.2,1)}
+[data-mode=hide-ko] .sheet{transform:translateX(-100%)}
+[data-mode=all] .sheet,.open .sheet{transform:translateX(101%)}
+[data-mode=hide-ko] .open .sheet{transform:translateX(-201%)}
+.hint .word:first-child .sheet::after{content:"눌러서 보기";font-size:16px;font-weight:600}
+
+.more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .24s ease-out}
+.open .more{grid-template-rows:1fr}
+.more>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility .24s}
+.open .more>div{visibility:visible}
+.memo{display:block;width:100%;padding:2px 18px 14px;text-align:start;font-size:17px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.memo.add{color:var(--soft);min-height:40px}
+.acts{display:flex;gap:10px;padding:0 18px 16px}
+.acts button{height:52px;border-radius:12px;font-weight:600}
+.acts [data-mark]{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--field)}
+.acts [data-mark] svg{stroke:var(--pen);stroke-width:2.600}
+.acts [data-mark]:active{background:var(--line)}
+.acts .edit{padding:0 12px;margin-inline-start:auto;color:var(--soft)}
+[data-mode=all] [data-mark]{display:none}
+[data-mode=all] .acts .edit{height:46px;margin:0;padding:0 22px;background:var(--field);color:var(--ink)}
+.demo .acts .edit,.demo .memo.add{display:none}
+.demo .memo{pointer-events:none}
+
+#demoNote,#none{margin:0;padding:16px 18px;color:var(--soft);line-height:1.55}
+#none button{display:block;margin-top:6px;min-height:46px;font-weight:700;color:var(--pen)}
+#end{height:calc(var(--bot) + 108px)}
+</style>
+<ul id="list"></ul>
+<p id="demoNote" hidden>예시 단어예요. 빨간 부분을 눌러 보세요.<br>첫 단어를 추가하면 예시는 사라져요.</p>
+<div id="none" hidden><span></span><button></button></div>
+<div id="end"></div>
+</div>
+
+<template id="row">
+  <li class="word">
+    <button class="pair" type="button" aria-expanded="false">
+      <span class="ko"></span><span class="en" lang="en"></span><span class="tags"></span><span class="sheet"></span>
+    </button>
+    <div class="more"><div>
+      <button class="memo edit" type="button" data-focus="memo"></button>
+      <div class="acts">
+        <button type="button" data-mark="o"><svg class="i" aria-hidden="true"><use href="#i-o"/></svg>맞음</button>
+        <button type="button" data-mark="x"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>틀림</button>
+        <button type="button" class="edit">수정</button>
+      </div>
+    </div></div>
+  </li>
+</template>
+
+<style>
+#addBtn{position:fixed;z-index:4;left:50%;bottom:calc(var(--bot) + 14px);transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:56px;padding:0 26px 0 20px;border-radius:28px;background:var(--ink);color:var(--paper);font-size:18px;font-weight:700;white-space:nowrap;box-shadow:var(--shadow)}
+#toast{position:fixed;z-index:7;inset:auto 14px calc(var(--bot) + 82px);margin:0 auto;width:fit-content;display:flex;align-items:center;gap:4px;max-width:560px;padding:0 6px 0 18px;border-radius:14px;background:var(--ink);color:var(--paper);font-size:16px;line-height:1.35;box-shadow:var(--shadow);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+#toast.on{opacity:1;visibility:visible}
+#toast span{padding:13px 12px 13px 0;overflow-wrap:anywhere}
+#toast button{flex:none;min-height:48px;padding:0 12px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+
+dialog{border:0;padding:0;color:inherit;background:var(--paper)}
+dialog::backdrop{background:rgba(20,12,8,.5)}
+#form{width:100%;max-width:680px;height:100%;height:100dvh;max-height:none;margin:0 auto;overflow-y:auto;overscroll-behavior:contain}
+#form form{padding:0 18px calc(var(--bot) + 28px)}
+.nav{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 -18px;padding:calc(var(--top) + 6px) 6px 6px;background:var(--paper);box-shadow:inset 0 -1px var(--line)}
+.nav{grid-template-columns:auto 1fr auto!important}
+.nav h2{margin:0;font-size:18px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav button{height:48px;padding:0 14px;font-size:18px;justify-self:start}
+.nav button[type=submit]{justify-self:end;font-weight:700;color:var(--pen)}
+#form label{display:block;margin:16px 0 0;font-size:15px;font-weight:600;color:var(--soft)}
+#form input,#form textarea{display:block;width:100%;margin:0;padding:6px 0 9px;font:inherit;color:var(--ink);background:none;border:0;border-bottom:1.5px solid var(--line);border-radius:0;outline:0;appearance:none;-webkit-appearance:none}
+#form input:focus,#form textarea:focus{border-color:var(--pen)}
+#fEn{font:600 27px/1.3 var(--en)!important}
+#fKo{font-size:21px!important;font-weight:600!important}
+#fMemo{resize:none;min-height:66px;line-height:1.55!important}
+.msg{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--pen)}
+.msg:empty{display:none}
+#saveMore{width:100%;height:54px;margin-top:22px;border-radius:12px;background:var(--field);font-weight:700}
+#editOnly{margin-top:6px}
+#editOnly .miss{display:flex;align-items:center;gap:14px;margin-top:20px}
+#editOnly label{margin:0}
+#fMiss{width:84px!important;text-align:center;font-size:21px!important;font-weight:600!important}
+#fInfo{margin:16px 0 0;font-size:15px;color:var(--soft)}
+#delBtn{min-height:48px;margin-top:14px;font-weight:600;color:var(--pen)}
+
+#menu{width:100%;max-width:680px;margin:auto auto 0;border-radius:22px 22px 0 0;padding:24px 18px calc(var(--bot) + 14px)}
+#menu h2{margin:0;font-size:22px;font-weight:800}
+#menu p{margin:8px 0 0;line-height:1.55}
+#menu .soft{color:var(--soft);font-size:15px}
+#menu button{display:block;width:100%;height:54px;margin-top:10px;border-radius:12px;background:var(--field);font-weight:700}
+#menu button.main{margin-top:20px;background:var(--ink);color:var(--paper)}
+#menu button:disabled{opacity:.4}
+#menu button.plain{background:none;font-weight:600;color:var(--soft)}
+</style>
+<button id="addBtn"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>단어 추가</button>
+<div id="toast" role="status" aria-live="polite"><span></span><button hidden></button></div>
+
+<dialog id="form" aria-labelledby="fTitle">
+  <form method="dialog" novalidate>
+    <div class="nav">
+      <button type="button" id="fCancel">취소</button>
+      <h2 id="fTitle" tabindex="-1" aria-live="polite">새 단어</h2>
+      <button type="submit">저장</button>
+    </div>
+    <label for="fEn">영어</label>
+    <input id="fEn" lang="en" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-describedby="fErr">
+    <p class="msg" id="fErr" role="alert"></p>
+    <label for="fKo">한글 뜻</label>
+    <input id="fKo" autocomplete="off" autocorrect="off" enterkeyhint="done">
+    <label for="fMemo">메모 (선택)</label>
+    <textarea id="fMemo" rows="2" placeholder="예문, 발음, 외우는 요령"></textarea>
+    <button type="button" id="saveMore">저장하고 하나 더</button>
+    <div id="editOnly" hidden>
+      <div class="miss"><label for="fMiss">틀린 횟수</label><input id="fMiss" type="number" inputmode="numeric" min="0" step="1"></div>
+      <p id="fInfo"></p>
+      <button type="button" id="delBtn">이 단어 삭제</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="menu" aria-labelledby="mTitle">
+  <h2 id="mTitle" tabindex="-1">백업</h2>
+  <p>단어는 이 기기에만 저장돼요. 홈 화면에서 앱을 지우거나 휴대폰을 바꾸면 사라질 수 있으니 가끔 백업 파일을 저장해 두세요.</p>
+  <p class="soft" id="mLast"></p>
+  <button class="main" id="backupBtn">백업 파일 저장</button>
+  <button id="restoreBtn">백업 파일 불러오기</button>
+  <button class="plain" id="menuClose">닫기</button>
+  <input class="vh" id="file" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true">
+</dialog>
+
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id);
+const root=document.documentElement, body=document.body;
+const KEY={words:'vocab.words.v1',ui:'vocab.ui.v1',rand:'vocab.rand.v1',draft:'vocab.draft.v1',pos:'vocab.pos.v1'};
+
+/* ── 저장소: 이 기기의 localStorage ─────────────────────────── */
+let canStore=true;
+const store={
+  get(k){try{return localStorage.getItem(k)}catch{canStore=false;return null}},
+  set(k,v){try{localStorage.setItem(k,v);return true}catch{return !canStore}},
+  del(k){try{localStorage.removeItem(k)}catch{}},
+  json(k){try{return JSON.parse(this.get(k))}catch{return null}},
+};
+
+/* 단어 하나: id, en 영어, ko 뜻, memo, at 등록 시각, miss 틀린 횟수, hit 맞은 횟수, last 마지막 표시(o/x), lastAt 그 시각 */
+let seq=0;
+const newId=()=>Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,5);
+const whole=v=>{v=Math.floor(Number(v));return v>0&&Number.isFinite(v)?v:0};
+const text=v=>v==null?'':String(v).trim();
+function clean(w){
+  if(!w||typeof w!=='object'||!text(w.en)) return null;
+  return {id:text(w.id)||newId(),en:text(w.en),ko:text(w.ko),memo:text(w.memo),at:whole(w.at)||Date.now(),
+    miss:whole(w.miss),hit:whole(w.hit),last:w.last==='o'||w.last==='x'?w.last:'',lastAt:whole(w.lastAt)};
+}
+
+let words=[], damaged=false;
+function load(){
+  const raw=store.get(KEY.words);
+  words=[]; damaged=false;
+  if(!raw) return;
+  try{words=JSON.parse(raw).words.map(clean).filter(Boolean)}
+  catch{damaged=true;store.set(KEY.words+'.damaged',raw)}   // 읽지 못한 원본은 지우지 않고 따로 둔다
+}
+function save(){
+  const ok=store.set(KEY.words,JSON.stringify({v:1,words}));
+  if(!ok) warn('저장 공간이 부족해 방금 바꾼 내용을 저장하지 못했어요. 오른쪽 위 백업 메뉴에서 파일로 저장해 두세요.');
+  return ok;
+}
+
+const MODES=['hide-en','hide-ko','all'], SORTS=['new','old','miss','rand'];
+const ui={mode:'hide-en',sort:'new',opened:0,backupAt:0,noInstall:false,...store.json(KEY.ui)};
+if(!MODES.includes(ui.mode)) ui.mode='hide-en';
+if(!SORTS.includes(ui.sort)) ui.sort='new';
+const saveUi=()=>store.set(KEY.ui,JSON.stringify(ui));
+
+/* 첫 단어를 넣기 전에만 보이는 예시. 저장되지 않는다. */
+const sample=[
+  ['resilient','회복력 있는, 잘 견디는','a resilient economy\n충격에도 잘 버티는 경제'],
+  ['mitigate','완화하다, 줄이다','mitigate risk 위험을 줄이다'],
+  ['scrutiny','정밀 조사, 철저한 검토','under scrutiny 면밀한 조사를 받는'],
+  ['take into account','고려하다, 감안하다',''],
+  ['ambiguous','모호한, 여러 뜻으로 해석되는',''],
+].map(([en,ko,memo],i)=>clean({id:'demo'+i,en,ko,memo,at:9-i}));
+const demo=()=>!words.length;
+const list=()=>demo()?sample:words;
+
+/* ── 정렬과 찾기 ───────────────────────────────────────────── */
+const PAGE=80;
+let order=[], view=[], byId=new Map(), rand=store.json(KEY.rand)||[], shown=PAGE, query='';
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function sortWords(mix){
+  const a=list().map((w,i)=>({w,i}));
+  byId=new Map(a.map(x=>[x.w.id,x.w]));
+  if(ui.sort==='rand'){
+    if(mix||!rand.some(id=>byId.has(id))){rand=shuffle([...byId.keys()]);store.set(KEY.rand,JSON.stringify(rand))}
+    const at=new Map(rand.map((id,i)=>[id,i]));                 // 섞은 뒤 새로 넣은 단어는 맨 위에
+    a.sort((x,y)=>(at.get(x.w.id)??-1)-(at.get(y.w.id)??-1)||y.i-x.i);
+  }
+  else if(ui.sort==='old') a.sort((x,y)=>x.w.at-y.w.at||x.i-y.i);
+  else if(ui.sort==='miss') a.sort((x,y)=>y.w.miss-x.w.miss||y.w.at-x.w.at||y.i-x.i);
+  else a.sort((x,y)=>y.w.at-x.w.at||y.i-x.i);
+  order=a.map(x=>x.w);
+}
+function filterWords(){
+  const s=query.trim().toLowerCase();
+  view=s?order.filter(w=>(w.en+'\n'+w.ko+'\n'+w.memo).toLowerCase().includes(s)):order;
+}
+function refresh({mix=false,keep=false}={}){
+  sortWords(mix); filterWords();
+  if(!keep) shown=PAGE;
+  draw();
+}
+
+/* ── 목록 그리기 ───────────────────────────────────────────── */
+const listEl=$('list'), tpl=$('row').content.firstElementChild;
+const icon=n=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS(s.namespaceURI,'use');s.setAttribute('class','i');u.setAttribute('href','#i-'+n);s.append(u);return s};
+const el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e};
+const today=t=>t&&new Date(t).toDateString()===new Date().toDateString();
+const day=t=>{const d=new Date(t);return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
+
+function paint(li,w,fresh){
+  const ko=li.querySelector('.ko'), en=li.querySelector('.en'), tags=li.querySelector('.tags'), memo=li.querySelector('.memo');
+  li.dataset.id=w.id;
+  ko.textContent=w.ko||'뜻 없음'; ko.classList.toggle('none',!w.ko);
+  en.textContent=w.en;
+  const n=Math.max(...w.en.split(/[\s-]+/).map(t=>t.length));       // 긴 단어는 중간에서 끊지 않고 글자를 줄인다
+  en.style.fontSize=n>17?'16px':n>13?'18.5px':'';
+  tags.replaceChildren();
+  if(w.last&&today(w.lastAt)) tags.append(icon(w.last));        // 오늘 표시한 결과: 맞음 ○, 틀림 ／
+  if(w.miss) tags.append(el('b','틀림 '+w.miss));
+  if(w.memo) tags.append(el('span','메모'));
+  tags.classList.toggle('fresh',!!fresh);
+  memo.textContent=w.memo||'메모 추가'; memo.classList.toggle('add',!w.memo);
+  describe(li,w);
+}
+function describe(li,w){                                        // 화면 읽어주기용: 가려진 쪽은 읽지 않는다
+  const open=li.classList.contains('open'), ko=w.ko||'뜻 없음';
+  const t=open||ui.mode==='all'?`${ko}, ${w.en}`:ui.mode==='hide-en'?`${ko}, 영어 가려짐`:`${w.en}, 한글 가려짐`;
+  const b=li.firstElementChild;
+  const now=w.last&&today(w.lastAt)?w.last==='o'?', 오늘 맞음':', 오늘 틀림':'';
+  b.setAttribute('aria-label',t+(w.miss?`, 틀림 ${w.miss}회`:'')+now);
+  b.setAttribute('aria-expanded',open);
+}
+function row(w){const li=tpl.cloneNode(true);paint(li,w);return li}
+function draw(){
+  listEl.replaceChildren(...view.slice(0,shown).map(row));
+  listEl.classList.toggle('demo',demo());
+  $('demoNote').hidden=!demo()||!!query.trim();
+  const s=query.trim(), none=$('none');
+  none.hidden=!(s&&!view.length);
+  none.firstElementChild.textContent=`‘${s}’에 맞는 단어가 없어요.`;
+  none.lastElementChild.textContent=`‘${s}’ 새로 추가`;
+  $('count').textContent=demo()?'':s?`${view.length} / ${words.length}`:words.length.toLocaleString('ko-KR');
+  $('count').setAttribute('aria-label',demo()?'':`단어 ${words.length}개`);
+  hint();
+  watch();
+}
+const hint=()=>listEl.classList.toggle('hint',ui.opened<3);
+const rowOf=w=>[...listEl.children].find(li=>li.dataset.id===w.id);
+
+/* 단어가 많아도 빠르도록 끝에 가까워지면 이어서 그린다 */
+const io=new IntersectionObserver(e=>{
+  if(!e.at(-1).isIntersecting||shown>=view.length) return;
+  listEl.append(...view.slice(shown,shown+PAGE).map(row));
+  shown+=PAGE; watch();
+},{rootMargin:'1200px'});
+function watch(){io.unobserve($('end'));if(shown<view.length) io.observe($('end'))}
+
+function setMode(m){
+  ui.mode=m; saveUi(); body.dataset.mode=m;
+  for(const b of document.querySelectorAll('[data-mode][aria-pressed]')) b.setAttribute('aria-pressed',b.dataset.mode===m);
+  for(const li of listEl.children){li.classList.remove('open');const w=byId.get(li.dataset.id);if(w) describe(li,w)}
+}
+function setSort(s,mix){
+  ui.sort=s; saveUi();
+  for(const b of document.querySelectorAll('[data-sort]')) b.setAttribute('aria-pressed',b.dataset.sort===s);
+  refresh({mix});
+}
+const toTop=()=>{const d=listEl.getBoundingClientRect().top-$('tools').getBoundingClientRect().bottom;if(d<-1) scrollBy(0,d)};
+
+/* ── 눌러서 보기, 맞음/틀림 ────────────────────────────────── */
+function toggle(li,w,open=!li.classList.contains('open')){
+  li.classList.toggle('open',open); describe(li,w);
+  if(!open) return;
+  if(ui.opened<3){ui.opened++;saveUi();if(ui.opened>=3) hint()}
+  setTimeout(()=>li.classList.contains('open')&&li.scrollIntoView({block:'nearest',behavior:'smooth'}),260);
+}
+function mark(li,w,r){
+  const {miss,hit,last,lastAt}=w;
+  r==='x'?w.miss++:w.hit++;
+  w.last=r; w.lastAt=Date.now();
+  if(!demo()) save();
+  toggle(li,w,false); paint(li,w,true);
+  toast(r==='x'?`‘${w.en}’ 틀림 ${w.miss}회`:`‘${w.en}’ 맞음`,'되돌리기',()=>{
+    Object.assign(w,{miss,hit,last,lastAt});
+    if(!demo()) save();
+    const li=rowOf(w); if(li) paint(li,w);
+  });
+}
+listEl.addEventListener('click',e=>{
+  const b=e.target.closest('button'), li=b?.closest('.word'), w=li&&byId.get(li.dataset.id);
+  if(!w) return;
+  if(b.classList.contains('pair')) toggle(li,w);
+  else if(b.dataset.mark) mark(li,w,b.dataset.mark);
+  else if(!demo()) openForm(w,{focus:b.dataset.focus});
+});
+
+/* ── 안내 문구 ─────────────────────────────────────────────── */
+let toastTimer, toastDo;
+function toast(msg,label,fn){
+  const t=$('toast'), b=t.lastElementChild;
+  t.firstElementChild.textContent=msg;
+  b.hidden=!label; b.textContent=label||''; toastDo=fn;
+  t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(hideToast,label?5000:2600);
+}
+function hideToast(){$('toast').classList.remove('on');toastDo=null}
+$('toast').lastElementChild.onclick=()=>{const f=toastDo;hideToast();f?.()};
+function warn(msg){$('warn').firstElementChild.textContent=msg;$('warn').hidden=!msg}
+
+/* ── 단어 추가·수정 ────────────────────────────────────────── */
+const form=$('form'), fEn=$('fEn'), fKo=$('fKo'), fMemo=$('fMemo'), fMiss=$('fMiss');
+let editing=null, before='';
+const fields=()=>({id:editing?.id||null,en:fEn.value,ko:fKo.value,memo:fMemo.value,miss:fMiss.value});
+const lock=on=>root.classList.toggle('lock',on);
+function openForm(w=null,{focus,draft}={}){
+  const v=draft||w||{en:'',ko:'',memo:'',miss:0};
+  editing=w; hideToast();
+  fEn.value=v.en; fKo.value=v.ko; fMemo.value=v.memo; fMiss.value=v.miss||0;
+  $('fTitle').textContent=w?'단어 수정':'새 단어';
+  $('editOnly').hidden=!w; $('saveMore').hidden=!!w;
+  $('fInfo').textContent=w?`${day(w.at)}에 등록했고, 지금까지 ${w.hit}번 맞혔어요.`:'';
+  if(!form.open) form.showModal();
+  form.scrollTop=0; lock(true);
+  (focus==='memo'?fMemo:w?$('fTitle'):fEn).focus();
+  if(focus==='memo') fMemo.setSelectionRange(fMemo.value.length,fMemo.value.length);
+  before=JSON.stringify(w?{id:w.id,en:w.en,ko:w.ko,memo:w.memo,miss:String(w.miss)}:{id:null,en:'',ko:'',memo:'',miss:'0'});
+  grow(); check();
+}
+function closeForm(){form.close();lock(false);store.del(KEY.draft);editing=null}
+function cancelForm(){
+  const w=editing, draft=fields(), dirty=JSON.stringify(draft)!==before;
+  closeForm();
+  if(dirty) toast('저장하지 않고 닫았어요.','다시 열기',()=>openForm(w,{draft}));
+}
+function check(){                                               // 이미 있는 단어인지 알려준다(저장은 막지 않는다)
+  const s=text(fEn.value).toLowerCase(), same=s&&words.find(w=>w!==editing&&w.en.toLowerCase()===s);
+  $('fErr').textContent=same?`이미 있는 단어예요: ${same.ko||'뜻 없음'}`:'';
+}
+function grow(){fMemo.style.height='auto';fMemo.style.height=fMemo.scrollHeight+2+'px'}
+function submit(more){
+  const en=text(fEn.value).replace(/\s+/g,' '), ko=text(fKo.value), memo=text(fMemo.value);
+  if(!en){$('fErr').textContent='영어 단어를 입력해 주세요.';fEn.focus();return}
+  if(editing){
+    const w=editing;
+    Object.assign(w,{en,ko,memo,miss:whole(fMiss.value)});
+    const ok=save(), li=rowOf(w); if(li) paint(li,w);
+    closeForm(); if(ok) toast(`‘${en}’ 수정했어요.`);
+    return;
+  }
+  words.push(clean({id:newId(),en,ko,memo,at:Date.now()}));
+  if(!save()){words.pop();$('fErr').textContent='저장 공간이 부족해 저장하지 못했어요. 백업 메뉴에서 파일로 저장한 뒤 정리해 주세요.';return}
+  refresh({keep:true});
+  if(more){
+    store.del(KEY.draft);
+    fEn.value=fKo.value=fMemo.value=''; grow(); check();
+    $('fTitle').textContent=`‘${en}’ 저장했어요`;
+    fEn.focus(); form.scrollTop=0;
+  }else{closeForm();toast(`‘${en}’ 저장했어요.`)}
+}
+const vv=window.visualViewport;                                 // 자판이 올라오면 입력 화면을 남은 높이에 맞춘다
+vv?.addEventListener('resize',()=>{form.style.height=vv.scale<1.05&&vv.height<innerHeight-80?vv.height+'px':''});
+form.querySelector('form').addEventListener('submit',e=>{e.preventDefault();submit(false)});
+form.addEventListener('cancel',e=>{e.preventDefault();cancelForm()});
+form.addEventListener('input',e=>{                              // 사전 앱에 다녀와도 입력하던 내용이 남도록 임시 저장
+  if(e.target===fEn) check();
+  if(e.target===fMemo) grow();
+  $('fTitle').textContent=editing?'단어 수정':'새 단어';
+  store.set(KEY.draft,JSON.stringify({...fields(),t:Date.now()}));
+});
+fEn.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();fKo.focus()}});
+fKo.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(!editing)}});
+$('saveMore').onclick=()=>submit(true);
+$('fCancel').onclick=cancelForm;
+$('addBtn').onclick=()=>openForm();
+$('delBtn').onclick=()=>{
+  const w=editing, i=words.indexOf(w);
+  words.splice(i,1); save(); closeForm(); refresh({keep:true});
+  toast(`‘${w.en}’ 삭제했어요.`,'되돌리기',()=>{words.splice(i,0,w);save();refresh({keep:true})});
+};
+
+/* ── 백업 ──────────────────────────────────────────────────── */
+const menu=$('menu');
+$('menuBtn').onclick=()=>{
+  $('mLast').textContent=ui.backupAt?`마지막 백업: ${day(ui.backupAt)}`:'아직 백업한 적이 없어요.';
+  $('backupBtn').disabled=demo();
+  menu.showModal(); lock(true); $('mTitle').focus();
+};
+menu.addEventListener('close',()=>lock(false));
+menu.addEventListener('click',e=>{if(e.clientY&&e.clientY<menu.getBoundingClientRect().top) menu.close()});   // 바깥을 누르면 닫기
+$('menuClose').onclick=()=>menu.close();
+$('backupBtn').onclick=async()=>{
+  const d=new Date(), two=n=>String(n).padStart(2,'0');
+  const name=`단어장 백업 ${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;
+  const file=new File([JSON.stringify({app:'단어장',v:1,savedAt:d.toISOString(),words},null,1)],name,{type:'application/json'});
+  const done=()=>{ui.backupAt=Date.now();saveUi();if(menu.open) menu.close()};
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]});done();toast('백업 파일을 내보냈어요.');return}
+    catch(e){if(e.name==='AbortError') return}
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(file); a.download=name; body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  done(); toast('백업 파일을 내려받았어요.');
+};
+$('restoreBtn').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  let rows=null;
+  try{const d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));rows=Array.isArray(d)?d:d.words}catch{}
+  menu.close();
+  if(!Array.isArray(rows)){toast('단어장에서 저장한 백업 파일이 아니에요. 파일을 다시 골라 주세요.');return}
+  const old=words, ids=new Set(old.map(w=>w.id)), key=w=>w.en.toLowerCase()+'\n'+w.ko, keys=new Set(old.map(key)), add=[];
+  for(const r of rows){
+    const w=clean(r); if(!w||ids.has(w.id)||keys.has(key(w))) continue;
+    ids.add(w.id); keys.add(key(w)); add.push(w);
+  }
+  if(!add.length){toast('새로 불러올 단어가 없어요. 이미 모두 있어요.');return}
+  words=[...old,...add];
+  if(!save()){words=old;return}
+  warn(''); refresh();
+  const skip=rows.length-add.length;
+  toast(`${add.length}개를 불러왔어요.`+(skip?` 이미 있는 ${skip}개는 건너뛰었어요.`:''),'되돌리기',()=>{words=old;save();refresh()});
+};
+
+/* ── 위쪽 버튼 ─────────────────────────────────────────────── */
+document.querySelector('.seg').addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.mode;if(m) setMode(m)});
+document.querySelector('.sorts').addEventListener('click',e=>{
+  const s=e.target.closest('button')?.dataset.sort; if(!s) return;
+  setSort(s,s==='rand'); toTop();                               // 랜덤순은 누를 때마다 다시 섞는다
+});
+function search(s){query=s;filterWords();shown=PAGE;draw()}
+$('findBtn').onclick=()=>{$('head').hidden=true;$('find').hidden=false;$('q').focus()};
+$('findClose').onclick=()=>{$('q').value='';search('');$('find').hidden=true;$('head').hidden=false;$('findBtn').focus({preventScroll:true})};
+$('q').addEventListener('input',e=>search(e.target.value));
+$('find').addEventListener('submit',e=>{e.preventDefault();$('q').blur()});
+$('none').lastElementChild.onclick=()=>{
+  const s=query.trim(), ko=/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(s);
+  $('findClose').click(); openForm(null,{draft:{en:ko?'':s,ko:ko?s:'',memo:'',miss:0}});
+};
+
+/* ── 시작 ──────────────────────────────────────────────────── */
+load();
+setMode(ui.mode);
+{
+  const p=store.json(KEY.pos), back=p&&Date.now()-p.t<18e5;     // 30분 안에 돌아오면 보던 위치에서 이어서
+  if(back) shown=Math.max(PAGE,whole(p.shown));
+  for(const b of document.querySelectorAll('[data-sort]')) b.setAttribute('aria-pressed',b.dataset.sort===ui.sort);
+  refresh({keep:true});
+  if(back) scrollTo(0,p.y);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden) store.set(KEY.pos,JSON.stringify({y:scrollY,shown,t:Date.now()}))});
+addEventListener('storage',e=>{if(e.key===KEY.words&&!form.open){load();refresh({keep:true})}});
+addEventListener('touchstart',()=>{},{passive:true});           // iOS에서 :active 표시가 동작하게
+
+if(!canStore) warn('지금 이 화면에서는 단어가 저장되지 않아요. 창을 닫으면 사라집니다.');
+else if(damaged) warn('저장된 단어를 읽지 못했어요. 원본은 지우지 않고 따로 두었어요. 백업 파일이 있으면 오른쪽 위 메뉴에서 불러오세요.');
+
+const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+$('installClose').onclick=()=>{ui.noInstall=true;saveUi();$('install').hidden=true};
+if(installed) navigator.storage?.persist?.().catch(()=>{});     // 저장 공간 정리 대상에서 빼 달라고 요청
+
+{
+  const d=store.json(KEY.draft);
+  if(d&&Date.now()-d.t<864e5&&(text(d.en)||text(d.ko)||text(d.memo))){
+    const w=d.id?words.find(x=>x.id===d.id):null;
+    if(!d.id||w) openForm(w,{draft:d});
+  }
+}
+
+try{                                                            // 인터넷 없이도 열리게 하는 sw.js 등록. 미리보기에서는 막혀 있어 건너뛴다
+  const sw=isSecureContext&&/^https?:$/.test(location.protocol)&&navigator.serviceWorker;
+  sw?.register('sw.js').then(()=>{                              // 아이폰 사파리로 열었을 때만 홈 화면 추가를 안내
+    if(!installed&&navigator.standalone===false&&!ui.noInstall) $('install').hidden=false;
+  }).catch(()=>{});
+  sw?.addEventListener('message',e=>{
+    if(e.data==='updated') toast('새 버전이 준비됐어요.','적용',()=>location.reload());
+  });
+}catch{}
+}
+</script>
+</body>
+</html>
