@@ -173,30 +173,12 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 [data-book=s]:not([data-mode=all]) .word:not(.open) .tags svg{stroke:currentColor}
 [data-book=s][data-mode=all] .ko,[data-book=s][data-mode=hide-en] .open .ko,[data-book=s][data-mode=hide-ko] .open .en{padding-bottom:3px}
 [data-book=s][data-mode=all] .en,[data-book=s][data-mode=hide-en] .open .en,[data-book=s][data-mode=hide-ko] .open .ko{padding-top:3px}
-[data-book=s] .aiBtn{display:none}
 
 .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .24s ease-out}
 .open .more{grid-template-rows:1fr}
 .more>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility .24s}
 .open .more>div{visibility:visible}
-.memo{display:block;width:100%;margin:0;padding:2px 18px 14px;text-align:start;font-size:17px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-.memo.add{color:var(--soft);min-height:44px;padding-block:0}
-.line{display:flex;flex-wrap:wrap;align-items:center;padding-bottom:4px}
-.line .memo{flex:1 1 100%}
-.line .memo.add{flex:1 1 0}
-.aiBtn{flex:none;display:flex;align-items:center;gap:6px;height:44px;margin-inline-start:auto;padding:0 18px;font-weight:600}
-.aiBtn svg{width:18px;height:18px;stroke:var(--pen)}
-.memo:not([hidden])+.memo+.aiBtn{margin-top:-12px}
-.aiOut{margin:2px 18px 14px;padding:14px 16px 4px;border-radius:12px;background:var(--field)}
-.aiOut p{margin:0;line-height:1.5;overflow-wrap:anywhere}
-.aiOut .q{font:600 19px/1.4 var(--en)}
-.aiOut .a{margin-top:2px}
-.aiOut .soft{margin-top:6px;font-size:14px;color:var(--soft)}
-.aiOut div{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
-.aiOut button{min-height:46px;font-weight:600;color:var(--soft)}
-.aiOut a{display:flex;align-items:center;min-height:46px;font-weight:700;color:var(--pen);text-underline-offset:3px}
-.aiOut button:first-child{font-weight:700;color:var(--pen)}
-.aiOut .wait{padding-bottom:10px;animation:wait 1.1s ease-in-out infinite alternate}
+.memo{margin:0;padding:2px 18px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;font-size:17px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 @keyframes wait{to{opacity:.45}}
 .acts{display:flex;gap:10px;padding:0 18px 16px}
 .acts button{height:52px;border-radius:12px;font-weight:600}
@@ -206,8 +188,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .acts .edit{padding:0 12px;margin-inline-start:auto;color:var(--soft)}
 [data-mode=all] [data-mark]{display:none}
 [data-mode=all] .acts .edit{height:46px;margin:0;padding:0 22px;background:var(--field);color:var(--ink)}
-.demo .acts .edit,.demo .memo.add,.demo .aiBtn{display:none}
-.memo:not(.add),.aiOut .q,.aiOut .a{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.demo .acts .edit{display:none}
 
 #demoNote{white-space:pre-line}
 #demoNote,#none{margin:0;padding:16px 18px;color:var(--soft);line-height:1.55}
@@ -226,12 +207,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
       <span class="ko"></span><span class="en" lang="en"></span><span class="tags"></span><span class="sheet"></span>
     </button>
     <div class="more"><div>
-      <div class="line">
-        <p class="memo"></p>
-        <button class="memo add edit" type="button" data-focus="memo">메모 추가</button>
-        <button class="aiBtn" type="button" data-ai="make"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>AI 예문</button>
-      </div>
-      <div class="aiOut" aria-live="polite" hidden></div>
+      <p class="memo"></p>
       <div class="acts">
         <button type="button" data-mark="o"><svg class="i" aria-hidden="true"><use href="#i-o"/></svg>맞음</button>
         <button type="button" data-mark="x"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>틀림</button>
@@ -277,9 +253,10 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 .picks a{display:flex;align-items:center}
 .picks [lang=en]{font:600 19px/1.2 var(--en)}
 [data-book=s] #fEnAi button[lang=en]{width:100%;padding:10px 14px;font:500 18px/1.4 var(--en);text-align:start}
-#fEnAi:not(.bad) p,#fKoAi:not(.bad) p{color:var(--soft)}
+#fEnAi:not(.bad) p,#fKoAi:not(.bad) p,#fMemoAi:not(.bad) p{color:var(--soft)}
 .page .lab{display:flex;align-items:flex-end;justify-content:space-between;height:42px}
 .page .lab label{margin:0}
+.page .memo-lab{height:39px}
 .fill{position:relative;display:flex;align-items:center;gap:5px;height:36px;padding:0 12px 0 9px;border-radius:10px;background:var(--field);font-size:15px;font-weight:600}
 .fill::after{content:"";position:absolute;inset:-6px}
 .fill svg{width:17px;height:17px;stroke:var(--pen)}
@@ -352,8 +329,9 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
     <div class="lab"><label for="fKo" id="lKo">한글 뜻</label><span class="side"><button type="button" class="fill" id="fillKo" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>AI로 채우기</span></button><button type="button" class="mic" id="micKo" aria-label="한국어로 말하기" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button></span></div>
     <textarea id="fKo" rows="1" placeholder="쓰거나, 마이크를 눌러 말하기" autocomplete="off" autocorrect="off" enterkeyhint="done"></textarea>
     <div class="picks" id="fKoAi" aria-live="polite" hidden><p></p><div></div></div>
-    <label for="fMemo">메모 (선택)</label>
+    <div class="lab memo-lab"><label for="fMemo">메모 (선택)</label><button type="button" class="fill" id="exBtn" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><span>AI 예문</span></button></div>
     <textarea id="fMemo" rows="2" placeholder="예문, 발음, 외우는 요령"></textarea>
+    <div class="picks" id="fMemoAi" aria-live="polite" hidden><p></p><div></div></div>
     <button type="button" id="saveMore">저장하고 하나 더</button>
     <div id="editOnly" hidden>
       <div class="miss"><label for="fMiss">틀린 횟수</label><input id="fMiss" type="number" inputmode="numeric" min="0" step="1"></div>
@@ -527,8 +505,7 @@ function paint(li,w,fresh){
   if(w.miss) tags.append(el('b','틀림 '+w.miss));
   if(w.memo) tags.append(el('span','메모'));
   tags.classList.toggle('fresh',!!fresh);
-  memo.textContent=w.memo; memo.hidden=!w.memo; memo.nextElementSibling.hidden=!!w.memo;
-  paintAi(li,w);
+  memo.textContent=w.memo; memo.hidden=!w.memo;
   describe(li,w);
 }
 function describe(li,w){                                        // 화면 읽어주기용: 가려진 쪽은 읽지 않는다
@@ -610,18 +587,16 @@ function mark(li,w,r){
   });
 }
 listEl.addEventListener('click',e=>{
-  const b=e.target.closest('button,.memo,.q,.a'), li=b?.closest('.word'), w=li&&byId.get(li.dataset.id);
+  const b=e.target.closest('button,.memo'), li=b?.closest('.word'), w=li&&byId.get(li.dataset.id);
   if(!w||String(getSelection())) return;                        // 글을 골라 복사하는 중이면 접지 않는다
-  if(b.tagName==='P'||b.classList.contains('pair')) toggle(li,w); // 메모나 예문을 눌러도 단어를 누른 것처럼 펼치고 접는다
+  if(b.matches('.pair,.memo')) toggle(li,w);                    // 메모를 눌러도 단어를 누른 것처럼 펼치고 접는다
   else if(b.dataset.mark) mark(li,w,b.dataset.mark);
-  else if(b.dataset.ai) aiDo(w,b.dataset.ai);
-  else if(!demo()) openForm(w,{focus:b.dataset.focus});
+  else if(!demo()) openForm(w);
 });
 
-/* ── AI 예문: Gemini에 단어와 뜻을 보내 짧은 문장 하나를 받는다 ── */
+/* ── AI: Gemini에 물어본다. 예문은 단어와 뜻을 보내 짧은 문장 하나를 받는다 ── */
 const AI='https://generativelanguage.googleapis.com/v1beta/';
 const MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash'];     // 앞에서부터 시도. 둘 다 없어지면 쓸 수 있는 모델을 찾아 쓴다
-const ai=new Map();                                             // 단어 id → 만드는 중이거나 만든 예문
 const aiKey=()=>store.get(KEY.ai)||memKey;
 let memKey='';
 class AiError extends Error{constructor(msg,key,link){super(msg);this.key=key;this.link=link}}
@@ -693,44 +668,6 @@ async function askAi(lines,read,again,extra=[]){                         // 물�
   if(full) throw Object.assign(new AiError('무료 사용 한도에 닿았어요. 잠시 뒤 다시 눌러 주세요.'),{full});
   throw new AiError('AI 서버가 요청을 처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.'+(last?detail(last):''));
 }
-function paintAi(li,w){
-  const s=ai.get(w.id), out=li.querySelector('.aiOut'), make=li.querySelector('.aiBtn');
-  make.hidden=!!s; out.hidden=!s; out.replaceChildren();
-  if(!s) return;
-  const p=(c,t)=>{const e=el('p',t);e.className=c;out.append(e);return e}, box=document.createElement('div');
-  const btn=(act,t)=>{const b=el('button',t);b.type='button';b.dataset.ai=act;box.append(b)};
-  if(s.state==='wait'){p('wait','예문을 만들고 있어요');return}
-  if(s.state==='done'){
-    p('q',s.en).lang='en'; p('a',s.ko); p('soft','AI가 만든 문장이라 틀릴 수 있어요.');
-    btn('save','메모에 저장'); btn('make','다시 만들기');
-  }else{
-    p('a',s.msg);
-    if(s.link){const a=el('a','Google에서 확인하기');a.href=s.link;a.target='_blank';a.rel='noopener';box.append(a)}
-    btn(s.key?'key':'make',s.key?'키 다시 넣기':'다시 시도');
-  }
-  btn('close','닫기'); out.append(box);
-}
-const repaintAi=w=>{const li=rowOf(w);if(li) paintAi(li,w)};
-async function aiDo(w,act){
-  const s=ai.get(w.id), seen=s?.seen||[];
-  if(act==='close'){ai.delete(w.id);repaintAi(w)}
-  else if(act==='key') openKey(()=>byId.has(w.id)&&aiDo(w,'make'));
-  else if(act==='save'){
-    const old=w.memo; w.memo=(old?old+'\n\n':'')+s.en+'\n'+s.ko;
-    if(!save()){w.memo=old;return}
-    ai.delete(w.id); const li=rowOf(w); if(li) paint(li,w);
-    toast('메모에 저장했어요.','되돌리기',()=>{w.memo=old;save();const li=rowOf(w);if(li) paint(li,w)});
-  }
-  else if(!aiKey()) openKey(()=>byId.has(w.id)&&aiDo(w,'make'));
-  else{
-    const mine={state:'wait',seen}; ai.set(w.id,mine); repaintAi(w);
-    let next;
-    try{const o=await makeExample(w,seen);next={state:'done',...o,seen:[...seen,o.en].slice(-5)}}
-    catch(e){next={state:'fail',msg:e instanceof AiError?e.message:'예문을 만들지 못했어요. 다시 눌러 주세요.',key:e.key,link:e.link,seen}}
-    if(ai.get(w.id)===mine){ai.set(w.id,next);repaintAi(w)}
-  }
-}
-
 /* 키 넣기: 저장하기 전에 Google에 맞는 키인지 물어본다 */
 const keyDlg=$('key'); let keyThen=null;
 function openKey(then=null){
@@ -869,7 +806,7 @@ let editing=null, before='';
 const fields=()=>({book:ui.book,id:editing?.id||null,en:fEn.value,ko:fKo.value,memo:fMemo.value,miss:fMiss.value});
 const lock=on=>root.classList.toggle('lock',on);
 const formTitle=()=>{$('fTitle').textContent=editing?book.it+' 수정':'새 '+book.it};
-function openForm(w=null,{focus,draft}={}){
+function openForm(w=null,{draft}={}){
   const v=draft||w||{en:'',ko:'',memo:'',miss:0};
   editing=w; hideToast();
   fEn.value=v.en; fKo.value=v.ko; fMemo.value=v.memo; fMiss.value=v.miss||0;
@@ -879,12 +816,11 @@ function openForm(w=null,{focus,draft}={}){
   $('fInfo').textContent=w?`${day(w.at)}에 등록했고, 지금까지 ${w.hit}번 맞혔어요.`:'';
   if(!form.open) form.showModal();
   form.scrollTop=0; lock(true);
-  (focus==='memo'?fMemo:w?$('fTitle'):fEn).focus();
-  if(focus==='memo') fMemo.setSelectionRange(fMemo.value.length,fMemo.value.length);
+  (w?$('fTitle'):fEn).focus();
   before=JSON.stringify({book:ui.book,id:w?.id||null,en:w?.en||'',ko:w?.ko||'',memo:w?.memo||'',miss:String(w?.miss||0)});
   asIs=''; hold=null; grow(); check(); spell(true); resetFill();
 }
-function closeForm(){stopVoice();filling=hold=null;clearTimeout(spellTimer);paintSay();form.close();lock(false);store.del(KEY.draft);editing=null}
+function closeForm(){stopVoice();filling=hold=example=null;clearTimeout(spellTimer);paintSay();form.close();lock(false);store.del(KEY.draft);editing=null}
 function cancelForm(){
   const w=editing, draft=fields(), dirty=JSON.stringify(draft)!==before;
   closeForm();
@@ -1008,8 +944,8 @@ function paintSay(v,loud){
     else{const b=btn('확인 실패. ',retry);b.append(el('u','다시'));tag.append(b)}
   }
 }
-function reveal(box){                                           // 새로 나온 제안이나 지금 쓰던 칸이 자판 뒤로 밀리면 그만큼만 올린다
-  const a=document.activeElement, r=(a===fKo||a===fMemo?a:box).getBoundingClientRect(), low=(vv?vv.offsetTop+vv.height:innerHeight)-12;
+function reveal(box,own){                                       // 새로 나온 제안이나 지금 쓰던 칸이 자판 뒤로 밀리면 그만큼만 올린다
+  const a=document.activeElement, r=(!own&&(a===fKo||a===fMemo)?a:box).getBoundingClientRect(), low=(vv?vv.offsetTop+vv.height:innerHeight)-12;
   const by=Math.min(r.bottom-low,r.top-form.querySelector('.nav').offsetHeight-8);
   if(by>0) form.scrollBy({top:by,behavior:'smooth'});
 }
@@ -1066,7 +1002,7 @@ vv?.addEventListener('resize',()=>{
   root.style.setProperty('--kb',up?innerHeight-vv.height+'px':'0px');
 });
 /* 빈칸 채우기: 영어만 있으면 한글 뜻을, 한글만 있으면 영어를 AI가 채운다 */
-const FILL={ko:{from:fEn,to:fKo,btn:$('fillKo'),note:$('fKoAi')},en:{from:fKo,to:fEn,btn:$('fillEn'),note:$('fEnAi')}};
+const FILL={ko:{from:fEn,to:fKo,btn:$('fillKo'),note:$('fKoAi')},en:{from:fKo,to:fEn,btn:$('fillEn'),note:$('fEnAi')},memo:{note:$('fMemoAi')}};
 let filling=null;
 const peel=t=>t.replace(/’/g,"'").replace(/^(?:[-*•]\s+|\d[.)]\s+|(?:korean|english|meaning|뜻|의미|한글|한국어|영어)\s*[:：]\s*)+/i,'').replace(/^["“'*_]+|["”'*_.。]+$/g,'').trim();
 const oneLine=t=>peel(t.split('\n').map(l=>l.trim()).find(Boolean)||'');
@@ -1123,11 +1059,13 @@ const askSentence=ko=>askAi([
   return list.length?list:null;
 },'이번에는 영어를 제대로 받지 못했어요. 다시 눌러 주세요.');
 function fillButtons(){                                         // 한쪽만 적혀 있을 때, 비어 있는 칸 옆에만 보인다
-  for(const [side,f] of Object.entries(FILL)){
-    const busy=filling?.side===side;
+  for(const side of ['ko','en']){
+    const f=FILL[side], busy=filling?.side===side;
     f.btn.hidden=!(text(f.from.value)&&!text(f.to.value));
     f.btn.disabled=busy; f.btn.lastElementChild.textContent=busy?'채우는 중':'AI로 채우기';
   }
+  const b=$('exBtn'), busy=!!example?.wait;                     // AI 예문은 단어를 수정할 때만 보인다
+  b.hidden=!editing||ui.book!=='w'; b.disabled=busy||!enLine(); b.lastElementChild.textContent=busy?'만드는 중':'AI 예문';
 }
 function helpRow(row,err,then){                                 // 스스로 풀 수 있는 오류면 확인 링크나 키 넣기 단추를 붙인다
   if(err?.link){const a=el('a','Google에서 확인하기');a.href=err.link;a.target='_blank';a.rel='noopener';row.append(a)}
@@ -1167,10 +1105,34 @@ async function fill(side){
   }
   fillButtons();
 }
-const resetFill=()=>{filling=null;fillNote('ko');fillNote('en');fillButtons()};
+const resetFill=()=>{filling=example=null;fillNote('ko');fillNote('en');fillNote('memo');fillButtons()};
+/* AI 예문: 만든 문장을 메모 칸에 넣어 준다. 다른 칸처럼 저장을 눌러야 남는다 */
+let example=null;                                               // {text 방금 넣은 예문, seen 지금까지 받은 문장, wait 만드는 중}
+function putMemo(old,fresh){                                    // 방금 넣은 예문이 그대로 있으면 그 자리를 바꾸고, 아니면 끝에 덧붙인다
+  const m=fMemo.value;
+  fMemo.value=(old&&m.includes(old)?m.replace(old,()=>fresh):(text(m)?m.trimEnd()+'\n\n':'')+fresh).trimEnd();
+  grow(); keepDraft();
+}
+async function addExample(){
+  if(!settleVoice()) return;
+  if(!aiKey()){openKey(addExample);return}
+  const last=example||{text:'',seen:[]}, mine=example={...last,wait:true};
+  fillNote('memo'); fillButtons();
+  let got, err;
+  try{got=await makeExample({en:enLine(),ko:text(fKo.value)},last.seen)}
+  catch(e){err=e instanceof AiError?e:new AiError('예문을 만들지 못했어요. 다시 눌러 주세요.')}
+  if(example!==mine) return;                                    // 그사이 창을 닫았거나 다시 열었으면 버린다
+  if(err){example={...last,text:mine.text}; err.after=addExample; fillNote('memo',err.message,[],err,err.key?[]:[['다시 시도',addExample]])}
+  else{
+    const fresh=got.en+'\n'+got.ko; putMemo(mine.text,fresh); example={text:fresh,seen:[...last.seen,got.en].slice(-5)};
+    fillNote('memo','AI가 만든 예문이에요. 맞는지 확인하고 저장하세요.',[],null,[['다른 예문',addExample],['빼기',()=>{putMemo(fresh,'');example.text='';fillNote('memo')}]]);
+  }
+  fillButtons(); reveal($('fMemoAi'),true);
+}
+$('exBtn').onclick=addExample;
 $('fillKo').onclick=()=>fill('ko');
 $('fillEn').onclick=()=>fill('en');
-for(const id of ['fillKo','fillEn','fEnAi','fKoAi','micEn','micKo']) $(id).addEventListener('mousedown',e=>e.preventDefault());
+for(const id of ['fillKo','fillEn','exBtn','fEnAi','fKoAi','fMemoAi','micEn','micKo']) $(id).addEventListener('mousedown',e=>e.preventDefault());
 
 /* ── 말로 넣기: 영어 칸은 영어로, 한글 칸은 한국어로만 듣는다 ──
    아이폰 내장 인식을 먼저 써 보고, 안 되는 환경이면 녹음해서 Gemini가 받아쓴다. 되는 쪽을 기억해 다음부터 바로 쓴다. */
@@ -1329,6 +1291,7 @@ form.addEventListener('input',e=>{
   formTitle();
   keepDraft();                                                  // 사전 앱에 다녀와도 입력하던 내용이 남도록 임시 저장
   if(e.target===fEn||e.target===fKo){fillNote('ko');fillNote('en');fillButtons()}
+  if(e.target===fMemo&&example){example.text='';if(!example.wait) fillNote('memo')}   // 손댄 예문은 바꾸거나 빼지 않는다
   if(e.target===fEn){if(odd) showOdd('');odd=null;paintSay();clearTimeout(spellTimer);const ms=pause(enLine());if(ms) spellTimer=setTimeout(spell,ms)}
 });
 fEn.addEventListener('blur',()=>spell(true));
