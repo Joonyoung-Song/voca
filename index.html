@@ -220,7 +220,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 dialog{border:0;padding:0;color:inherit;background:var(--paper)}
 dialog::backdrop{background:rgba(20,12,8,.5)}
 .page{width:100%;max-width:680px;height:100%;height:100dvh;max-height:none;margin:0 auto;overflow-y:auto;overscroll-behavior:contain}
-.page form{padding:0 18px calc(var(--bot) + 28px)}
+.page form{padding:0 18px calc(var(--bot) + 28px + var(--kb,0px))}
 .nav{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 -18px;padding:calc(var(--top) + 6px) 6px 6px;background:var(--paper);box-shadow:inset 0 -1px var(--line)}
 .nav{grid-template-columns:auto 1fr auto!important}
 .nav h2{margin:0;font-size:18px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -234,6 +234,10 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 #fMemo{resize:none;min-height:66px;line-height:1.55!important}
 .msg{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--pen)}
 .msg:empty{display:none}
+#fFix{margin-top:8px}
+#fFix p{margin:0;font-size:15px;line-height:1.45;color:var(--pen)}
+#fFix div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#fFix button{min-height:46px;padding:0 16px;border-radius:12px;background:var(--field);font:600 19px/1.2 var(--en)}
 #saveMore{width:100%;height:54px;margin-top:22px;border-radius:12px;background:var(--field);font-weight:700}
 #editOnly{margin-top:6px}
 #editOnly .miss{display:flex;align-items:center;gap:14px;margin-top:20px}
@@ -270,8 +274,9 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
       <button type="submit">저장</button>
     </div>
     <label for="fEn">영어</label>
-    <input id="fEn" lang="en" placeholder="쓰거나, 키보드 마이크로 말하기" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-describedby="fErr">
+    <input id="fEn" lang="en" placeholder="쓰거나, 키보드 마이크로 말하기" autocapitalize="none" autocorrect="on" autocomplete="off" spellcheck="true" enterkeyhint="next" aria-describedby="fErr fFix">
     <p class="msg" id="fErr" role="alert"></p>
+    <div id="fFix" aria-live="polite" hidden><p></p><div></div></div>
     <label for="fKo">한글 뜻</label>
     <input id="fKo" autocomplete="off" autocorrect="off" enterkeyhint="done">
     <label for="fMemo">메모 (선택)</label>
@@ -654,6 +659,97 @@ function hideToast(){$('toast').classList.remove('on');toastDo=null}
 $('toast').lastElementChild.onclick=()=>{const f=toastDo;hideToast();f?.()};
 function warn(msg){$('warn').firstElementChild.textContent=msg;$('warn').hidden=!msg}
 
+/* ── 철자 확인: 앱에 들어 있는 영어 사전(words.txt)으로 틀린 철자를 찾고 가까운 단어를 제안 ── */
+const RANK=[0,.1,.25,.35,.5,.6,.7,1.1];                         // words.txt는 자주 쓰는 단어부터 8묶음
+const SUB=new Float32Array(26*26).fill(1);                      // 헷갈리거나 자판에서 붙어 있는 글자끼리는 바꿔 쓴 값을 싸게
+for(const p of 'ck cs sz fv mn gj iy ks td bv ao ei ie ea ae oe ou au ai io ui eo qw we er rt ty yu op as sd df fg gh hj jk kl zx xc cv vb bn nm'.split(' ')){
+  const x=p.charCodeAt(0)-97, y=p.charCodeAt(1)-97; SUB[x*26+y]=SUB[y*26+x]=.7;
+}
+const SOFT='aeiouyh';
+let dict=null;                                                  // {has:Map 단어→묶음, byLen:길이별 단어, mask:단어별 쓰인 글자}
+function buildDict(txt){
+  const has=new Map(), byLen=[];
+  txt.split('\n\n').forEach((group,g)=>{
+    for(const w of group.split('\n')){
+      if(!w||has.has(w)) continue;
+      has.set(w,g);
+      (byLen[w.length]??=[]).push(w);
+    }
+  });
+  return {has,byLen,mask:byLen.map(a=>Int32Array.from(a||[],letters))};
+}
+function letters(w){let m=0;for(let i=0;i<w.length;i++) m|=1<<(w.charCodeAt(i)-97);return m}
+function bits(n){n-=n>>>1&0x55555555;n=(n&0x33333333)+(n>>>2&0x33333333);return (n+(n>>>4)&0xf0f0f0f)*0x1010101>>>24}
+const drops=w=>Array.from(w,(c,i)=>c===w[i-1]||c===w[i+1]?.5:SOFT.includes(c)?.8:1); // 겹글자와 모음은 빠뜨리거나 더 넣기 쉽다
+const R=[0,1,2].map(()=>new Float32Array(48));                  // 계산에 돌려 쓰는 세 줄
+function distance(a,da,b,max){                                  // 고쳐야 하는 정도. 글자 위치가 3칸 넘게 어긋나는 경우는 보지 않는다
+  const n=a.length, m=b.length;
+  let p2=R[0], p1=R[1], cur=R[2];
+  const db=i=>{const c=b.charCodeAt(i);return c===b.charCodeAt(i-1)||c===b.charCodeAt(i+1)?.5:SOFT.includes(b[i])?.8:1};
+  p1[0]=0; for(let j=1;j<=m;j++) p1[j]=j<=3?p1[j-1]+db(j-1):99;
+  for(let i=1;i<=n;i++){
+    const x=a.charCodeAt(i-1), lo=Math.max(1,i-3), hi=Math.min(m,i+3); let low=99;
+    cur[lo-1]=lo===1&&i<=3?p1[0]+da[i-1]:99; if(lo===1) low=cur[0];
+    for(let j=lo;j<=hi;j++){
+      const y=b.charCodeAt(j-1);
+      let v=x===y?p1[j-1]:p1[j-1]+SUB[(x-97)*26+y-97];
+      if(v>0){
+        const up=(j<i+3?p1[j]:99)+da[i-1]; if(up<v) v=up;
+        if(cur[j-1]<v){const left=cur[j-1]+db(j-1);if(left<v) v=left}
+        if(i>1&&j>1&&x!==y&&x===b.charCodeAt(j-2)&&a.charCodeAt(i-2)===y&&p2[j-2]+.7<v) v=p2[j-2]+.7;
+      }
+      cur[j]=v; if(v<low) low=v;
+    }
+    if(low>max) return 99;
+    const t=p2; p2=p1; p1=cur; cur=t;
+  }
+  return p1[m];
+}
+function closest(word,count=3){
+  const n=word.length, max=n<4?.8:n<6?1.3:n<9?2:n<12?2.5:3, span=n<4?1:n<9?2:3, own=letters(word), cost=drops(word), wide=n<6?3:4, found=[];
+  for(let len=Math.max(2,n-span);len<=n+span;len++){
+    const a=dict.byLen[len]; if(!a) continue;
+    const mask=dict.mask[len];
+    for(let i=0;i<a.length;i++){
+      if(bits(mask[i]^own)>wide) continue;
+      const w=a[i], d=distance(word,cost,w,max);
+      if(d<=max) found.push([d+RANK[dict.has.get(w)]*.6+(w[0]===word[0]?0:.6),w]);
+    }
+  }
+  found.sort((x,y)=>x[0]-y[0]);
+  return found.filter(f=>f[0]<=found[0][0]+.9).slice(0,count).map(f=>f[1]);
+}
+const SKIP=new Set('sth sb smth smb swh adj adv vs etc eg ie vt vi prep conj pron pl sing aka usu esp'.split(' '));
+function badWords(line){                                        // 사전에 없는 단어 목록. 이름·약어·숫자가 섞인 말은 묻지 않는다
+  const out=[];
+  for(const m of line.matchAll(/[A-Za-z][A-Za-z']*/g)){
+    let w=m[0]; const at=m.index;
+    if(/\d/.test((line[at-1]||'')+(line[at+w.length]||''))) continue;
+    if(line[at-1]==='~'||/.[A-Z]/.test(w)) continue;           // ~ing, NATO, iPhone
+    const soft=/^[A-Z]/.test(w); if(soft&&(at>0||w.length<7)) continue;
+    if(/'(?!s$)/.test(w)) continue;
+    w=w.replace(/'s$/,'').toLowerCase();
+    if(w.length<3||SKIP.has(w)||dict.has.has(w)) continue;
+    out.push({at,len:w.length,word:w,soft});
+  }
+  return out;
+}
+const loadDict=()=>fetch('words.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{dict=buildDict(t);if(form.open) spell(true)}).catch(()=>{});
+const unfinished=w=>dict.byLen.some((a,n)=>n>w.length&&a?.some(x=>x.startsWith(w)));
+function findOdd(line,typing){                                  // 고쳐야 할 첫 단어와 제안. 아직 치는 중인 단어는 기다린다
+  for(const b of badWords(line)){
+    if(typing&&b.at+b.len===line.length&&unfinished(b.word)) return null;
+    const list=closest(b.word); if(b.soft&&!list.length) continue;
+    return {...b,list,sure:!b.soft};
+  }
+  for(const m of line.matchAll(/[a-z]{5,}/g)){                  // 사전에 있어도 아주 드문 말이고, 흔한 단어와 한 끗 차이면 물어본다
+    const w=m[0]; if(!(dict.has.get(w)>=6)) continue;
+    const list=closest(w,4).filter(x=>x!==w&&dict.has.get(x)<=1&&distance(w,drops(w),x,.8)<=.8);
+    if(list.length) return {at:m.index,len:w.length,word:w,list,sure:false};
+  }
+  return null;
+}
+
 /* ── 단어 추가·수정 ────────────────────────────────────────── */
 const form=$('form'), fEn=$('fEn'), fKo=$('fKo'), fMemo=$('fMemo'), fMiss=$('fMiss');
 let editing=null, before='';
@@ -671,7 +767,7 @@ function openForm(w=null,{focus,draft}={}){
   (focus==='memo'?fMemo:w?$('fTitle'):fEn).focus();
   if(focus==='memo') fMemo.setSelectionRange(fMemo.value.length,fMemo.value.length);
   before=JSON.stringify(w?{id:w.id,en:w.en,ko:w.ko,memo:w.memo,miss:String(w.miss)}:{id:null,en:'',ko:'',memo:'',miss:'0'});
-  grow(); check();
+  asIs=''; grow(); check(); spell(true);
 }
 function closeForm(){form.close();lock(false);store.del(KEY.draft);editing=null}
 function cancelForm(){
@@ -683,10 +779,32 @@ function check(){                                               // 이미 있는
   const s=text(fEn.value).toLowerCase(), same=s&&words.find(w=>w!==editing&&w.en.toLowerCase()===s);
   $('fErr').textContent=same?`이미 있는 단어예요: ${same.ko||'뜻 없음'}`:'';
 }
+let odd=null, asIs='', spellTimer;
+function spell(done){                                           // done: 입력을 마친 뒤, 아니면 치는 중
+  clearTimeout(spellTimer);
+  odd=dict?findOdd(fEn.value,!done):null;
+  if(odd&&editing&&fEn.value===editing.en&&!odd.list.length) odd=null;
+  showOdd(odd&&(!odd.sure?'혹시 이 단어인가요?':odd.list.length?'사전에 없는 철자예요. 이 단어인가요?':'사전에 없는 단어예요. 철자가 맞는지 확인해 주세요.'));
+}
+function showOdd(msg){
+  const box=$('fFix'); box.hidden=!msg; if(!msg) return;
+  box.firstElementChild.textContent=msg;
+  box.lastElementChild.replaceChildren(...odd.list.map(w=>{
+    const b=el('button',w), {at,len}=odd; b.type='button'; b.lang='en';
+    b.onclick=()=>{fEn.value=fEn.value.slice(0,at)+w+fEn.value.slice(at+len);check();spell(true);keepDraft()};
+    return b;
+  }));
+}
+$('fFix').addEventListener('mousedown',e=>e.preventDefault());    // 제안을 눌러도 입력 칸의 커서를 유지
+const keepDraft=()=>store.set(KEY.draft,JSON.stringify({...fields(),t:Date.now()}));
 function grow(){fMemo.style.height='auto';fMemo.style.height=fMemo.scrollHeight+2+'px'}
 function submit(more){
   const en=text(fEn.value).replace(/\s+/g,' '), ko=text(fKo.value), memo=text(fMemo.value);
   if(!en){$('fErr').textContent='영어 단어를 입력해 주세요.';fEn.focus();return}
+  if(asIs!==en&&editing?.en!==en){                              // 틀린 철자로 외우지 않도록 저장 전에 한 번 묻는다
+    spell(true);
+    if(odd?.sure&&odd.list.length){asIs=en;showOdd('사전에 없는 철자예요. 맞는 단어를 고르세요. 이대로 쓰려면 저장을 한 번 더 누르세요.');form.scrollTop=0;return}
+  }
   if(editing){
     const w=editing;
     Object.assign(w,{en,ko,memo,miss:whole(fMiss.value)});
@@ -698,16 +816,17 @@ function submit(more){
   if(!save()){words.pop();$('fErr').textContent='저장 공간이 부족해 저장하지 못했어요. 설정에서 백업 파일을 저장한 뒤 정리해 주세요.';return}
   refresh({keep:true});
   if(more){
+    if(document.activeElement===fEn) fKo.focus();               // 아이폰 자동 수정이 빈 칸에 되살아나지 않게 먼저 옮긴다
+    fEn.value=fKo.value=fMemo.value=''; asIs=''; grow(); check(); spell(true);
     store.del(KEY.draft);
-    fEn.value=fKo.value=fMemo.value=''; grow(); check();
     $('fTitle').textContent=`‘${en}’ 저장했어요`;
     fEn.focus(); form.scrollTop=0;
   }else{closeForm();toast(`‘${en}’ 저장했어요.`)}
 }
-const vv=window.visualViewport;                                 // 자판이 올라오면 입력 화면을 남은 높이에 맞춘다
+const vv=window.visualViewport;                                 // 자판이 올라오면 그 높이만큼 아래 여백을 늘린다
 vv?.addEventListener('resize',()=>{
-  const h=vv.scale<1.05&&vv.height<innerHeight-80?vv.height+'px':'';
-  for(const d of document.querySelectorAll('.page')) d.style.height=h;
+  const up=vv.scale<1.05&&vv.height<innerHeight-80;
+  root.style.setProperty('--kb',up?innerHeight-vv.height+'px':'0px');
 });
 form.querySelector('form').addEventListener('submit',e=>{e.preventDefault();submit(false)});
 form.addEventListener('cancel',e=>{e.preventDefault();cancelForm()});
@@ -715,8 +834,10 @@ form.addEventListener('input',e=>{                              // 사전 앱에
   if(e.target===fEn) check();
   if(e.target===fMemo) grow();
   $('fTitle').textContent=editing?'단어 수정':'새 단어';
-  store.set(KEY.draft,JSON.stringify({...fields(),t:Date.now()}));
+  keepDraft();
+  if(e.target===fEn){if(odd) showOdd('');odd=null;clearTimeout(spellTimer);spellTimer=setTimeout(spell,450)}
 });
+fEn.addEventListener('blur',()=>spell(true));
 fEn.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();fKo.focus()}});
 fKo.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(!editing)}});
 $('saveMore').onclick=()=>submit(true);
@@ -806,6 +927,8 @@ setMode(ui.mode);
 document.addEventListener('visibilitychange',()=>{if(document.hidden) store.set(KEY.pos,JSON.stringify({y:scrollY,shown,t:Date.now()}))});
 addEventListener('storage',e=>{if(e.key===KEY.words&&!form.open){load();refresh({keep:true})}});
 addEventListener('touchstart',()=>{},{passive:true});           // iOS에서 :active 표시가 동작하게
+
+setTimeout(loadDict,1200);
 
 if(!canStore) warn('지금 이 화면에서는 단어가 저장되지 않아요. 창을 닫으면 사라집니다.');
 else if(damaged) warn('저장된 단어를 읽지 못했어요. 원본은 지우지 않고 따로 두었어요. 백업 파일이 있으면 오른쪽 위 설정에서 불러오세요.');

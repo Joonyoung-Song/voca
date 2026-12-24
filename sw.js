@@ -1,7 +1,7 @@
 // 인터넷 없이도 열리도록 앱 파일을 보관하고, 연결되면 뒤에서 새 버전을 받아 둔다.
 // 단어는 여기가 아니라 index.html의 localStorage에 저장된다.
-const CACHE = 'vocab-app-v1';
-const FILES = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'vocab-app-v2';
+const FILES = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'words.txt'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
