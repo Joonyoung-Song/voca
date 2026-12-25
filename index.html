@@ -2659,6 +2659,7 @@ if(installed) navigator.storage?.persist?.().catch(()=>{});     // 저장 공간
 let touched=false, ready=false;
 for(const t of ['pointerdown','keydown']) addEventListener(t,()=>{touched=true},{once:true,capture:true});
 function newVersion(){                                          // 안 만졌으면 바로 새 버전으로, 쓰는 중이면 앱에 다시 돌아올 때
+  if(call){ready=true;return}                                   // 통화 중에는 새로 열지 않고 다음에 돌아올 때
   const free=!document.querySelector('dialog[open]'), now=Date.now();
   if(free&&(!touched||ready)&&!(now-ui.reloadAt<6e4)){ui.reloadAt=now;saveUi();location.reload();return}
   if(!ready) toast('새 버전이 준비됐어요.','적용',()=>location.reload());
