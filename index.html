@@ -1064,8 +1064,8 @@ function fillButtons(){                                         // 한쪽만 적
     f.btn.hidden=!(text(f.from.value)&&!text(f.to.value));
     f.btn.disabled=busy; f.btn.lastElementChild.textContent=busy?'채우는 중':'AI로 채우기';
   }
-  const b=$('exBtn'), busy=!!example?.wait;                     // AI 예문은 단어를 수정할 때만 보인다
-  b.hidden=!editing||ui.book!=='w'; b.disabled=busy||!enLine(); b.lastElementChild.textContent=busy?'만드는 중':'AI 예문';
+  const b=$('exBtn'), busy=!!example?.wait;                     // AI 예문: 단어를 수정할 때, 또는 새 단어의 영어와 한글을 다 적었을 때 보인다
+  b.hidden=ui.book!=='w'||!(editing||enLine()&&text(fKo.value)); b.disabled=busy||!enLine(); b.lastElementChild.textContent=busy?'만드는 중':'AI 예문';
 }
 function helpRow(row,err,then){                                 // 스스로 풀 수 있는 오류면 확인 링크나 키 넣기 단추를 붙인다
   if(err?.link){const a=el('a','Google에서 확인하기');a.href=err.link;a.target='_blank';a.rel='noopener';row.append(a)}
@@ -1127,7 +1127,7 @@ async function addExample(){
     const fresh=got.en+'\n'+got.ko; putMemo(mine.text,fresh); example={text:fresh,seen:[...last.seen,got.en].slice(-5)};
     fillNote('memo','AI가 만든 예문이에요. 맞는지 확인하고 저장하세요.',[],null,[['다른 예문',addExample],['빼기',()=>{putMemo(fresh,'');example.text='';fillNote('memo')}]]);
   }
-  fillButtons(); reveal($('fMemoAi'),true);
+  fillButtons(); reveal(editing||err?$('fMemoAi'):$('saveMore'),true);
 }
 $('exBtn').onclick=addExample;
 $('fillKo').onclick=()=>fill('ko');
