@@ -103,6 +103,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
   <button id="installClose">안내 닫기</button>
 </div>
 <div class="notice" id="warn" role="alert" hidden><p></p></div>
+<div class="notice" id="syncNote" role="alert" hidden><p></p><button>확인하기</button></div>
 
 <style>
 #tools,.pair{-webkit-user-select:none;user-select:none}
@@ -192,11 +193,14 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
 #demoNote{white-space:pre-line}
 #demoNote,#none{margin:0;padding:16px 18px;color:var(--soft);line-height:1.55}
+#demoLink{display:block;margin:-8px 18px 12px;min-height:46px;font-weight:700;color:var(--pen)}
+#demoLink[hidden]{display:none}
 #none button{display:block;margin-top:6px;min-height:46px;font-weight:700;color:var(--pen)}
 #end{height:calc(var(--bot) + 108px)}
 </style>
 <ul id="list"></ul>
 <p id="demoNote" hidden></p>
+<button id="demoLink" hidden>다른 기기에서 쓰던 단어장 연결하기</button>
 <div id="none" hidden><span></span><button></button></div>
 <div id="end"></div>
 </div>
@@ -290,6 +294,7 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 #editOnly label{margin:0}
 #fMiss{width:84px!important;text-align:center;font-size:21px!important;font-weight:600!important}
 #fInfo{margin:16px 0 0;font-size:15px;color:var(--soft)}
+.page form>p:not([class]){margin:18px 0 0;line-height:1.55}
 .page ol{margin:18px 0 0;padding-inline-start:24px;line-height:1.55}
 .page li{padding-block:3px}
 .paste{display:flex;align-items:flex-end;gap:10px}
@@ -309,6 +314,10 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 #menu button.main{margin-top:14px;background:var(--ink);color:var(--paper)}
 #menu button:disabled{opacity:.4}
 #menu button.plain{background:none;font-weight:600;color:var(--soft)}
+@media (min-width:740px) and (min-height:560px) and (hover:hover) and (pointer:fine){
+  .page{height:fit-content;max-height:calc(100dvh - 72px);margin:36px auto auto;border-radius:20px}
+  #menu{height:fit-content;max-height:calc(100dvh - 72px);margin:36px auto auto;border-radius:20px}
+}
 </style>
 <button id="addBtn"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>단어 추가</span></button>
 <div id="toast" role="status" aria-live="polite"><span></span><button hidden></button></div>
@@ -360,10 +369,34 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
   </form>
 </dialog>
 
+<dialog id="link" class="page" aria-labelledby="lTitle">
+  <form method="dialog" novalidate>
+    <div class="nav">
+      <button type="button" id="lCancel">취소</button>
+      <h2 id="lTitle" tabindex="-1">폰과 PC 연결</h2>
+      <button type="submit" id="lSave">연결</button>
+    </div>
+    <p>단어와 문장을 내 GitHub의 비공개 저장소에 두고, 연결한 기기끼리 자동으로 맞춰요. 폰과 PC에서 한 번씩 연결하세요.</p>
+    <ol>
+      <li><a id="lRepo" target="_blank" rel="noopener">저장소 만들기</a>를 열고 맨 아래 <b>Create repository</b>를 누르세요. 이름과 비공개 설정은 채워져 있어요. 다른 기기에서 이미 만들었으면 건너뛰세요.</li>
+      <li><a id="lToken" target="_blank" rel="noopener">이 기기의 연결 키 만들기</a>를 여세요. Repository access에서 <b>Only select repositories</b>를 누르고 <b>voca-data</b>를 고르세요.</li>
+      <li>맨 아래 <b>Generate token</b>을 누르고, 나온 키를 복사해 여기에 붙여넣으세요.</li>
+    </ol>
+    <label for="lIn">연결 키</label>
+    <div class="paste"><input id="lIn" placeholder="github_pat_로 시작해요" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="lErr"><button type="button" id="lPaste">붙여넣기</button></div>
+    <p class="msg" id="lErr" role="alert"></p>
+    <p class="soft">키는 이 기기에만 저장되고 voca-data 저장소만 열 수 있어요. 1년 뒤 만료되면 앱이 알려 드려요. 공용 PC에서는 연결하지 마세요.</p>
+  </form>
+</dialog>
+
 <dialog id="menu" aria-labelledby="mTitle">
   <h2 id="mTitle" tabindex="-1">설정</h2>
+  <h3>폰과 PC 함께 쓰기</h3>
+  <p id="mSync"></p>
+  <p class="soft" id="mSyncAt"></p>
+  <div class="two"><button id="linkBtn"></button><button id="linkOff">연결 끊기</button></div>
   <h3>백업</h3>
-  <p>단어와 문장은 이 기기에만 저장돼요. 홈 화면에서 앱을 지우거나 휴대폰을 바꾸면 사라질 수 있으니 가끔 백업 파일을 저장해 두세요.</p>
+  <p id="mBack"></p>
   <p class="soft" id="mLast"></p>
   <button class="main" id="backupBtn">백업 파일 저장</button>
   <button id="restoreBtn">백업 파일 불러오기</button>
@@ -385,7 +418,7 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 'use strict';
 const $=id=>document.getElementById(id);
 const root=document.documentElement, body=document.body;
-const KEY={ui:'vocab.ui.v1',draft:'vocab.draft.v1',pos:'vocab.pos.v1',ai:'vocab.ai.v1'};
+const KEY={ui:'vocab.ui.v1',draft:'vocab.draft.v1',pos:'vocab.pos.v1',ai:'vocab.ai.v1',hub:'vocab.sync.v1',prior:'vocab.base.v1',gone:'vocab.gone.v1',sent:'vocab.sent.v1'};
 
 /* ── 저장소: 이 기기의 localStorage ─────────────────────────── */
 let canStore=true;
@@ -396,7 +429,7 @@ const store={
   json(k){try{return JSON.parse(this.get(k))}catch{return null}},
 };
 
-/* 단어나 문장 하나: id, en 영어, ko 뜻, memo, at 등록 시각, miss 틀린 횟수, hit 맞은 횟수, last 마지막 표시(o/x), lastAt 그 시각 */
+/* 단어나 문장 하나: id, en 영어, ko 뜻, memo, at 등록 시각, miss 틀린 횟수, hit 맞은 횟수, last 마지막 표시(o/x), lastAt 그 시각, mod 글을 고친 시각 */
 let seq=0;
 const newId=()=>Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,5);
 const whole=v=>{v=Math.floor(Number(v));return v>0&&Number.isFinite(v)?v:0};
@@ -404,7 +437,7 @@ const text=v=>v==null?'':String(v).trim();
 function clean(w){
   if(!w||typeof w!=='object'||!text(w.en)) return null;
   return {id:text(w.id)||newId(),en:text(w.en),ko:text(w.ko),memo:text(w.memo),at:whole(w.at)||Date.now(),
-    miss:whole(w.miss),hit:whole(w.hit),last:w.last==='o'||w.last==='x'?w.last:'',lastAt:whole(w.lastAt)};
+    miss:whole(w.miss),hit:whole(w.hit),last:w.last==='o'||w.last==='x'?w.last:'',lastAt:whole(w.lastAt),mod:whole(w.mod)};
 }
 
 /* 단어장(w)과 문장집(s). 하는 일은 같고 저장하는 곳, 쓰는 말, 화면 배치만 다르다 */
@@ -435,14 +468,14 @@ function load(){
   for(const [id,b] of Object.entries(BOOKS)){
     b.items=[]; b.random=store.json(b.rand)||[];
     b.demoItems??=b.sample.map(([en,ko,memo],i)=>clean({id:'demo-'+id+i,en,ko,memo,at:9-i}));   // 첫 등록 전에만 보이는 예시. 저장되지 않는다
-    const raw=store.get(b.key); if(!raw) continue;
+    const raw=b.raw=store.get(b.key); if(!raw) continue;
     try{b.items=JSON.parse(raw).words.map(clean).filter(Boolean)}
     catch{damaged=true;store.set(b.key+'.damaged',raw)}         // 읽지 못한 원본은 지우지 않고 따로 둔다
   }
 }
-function save(b=book){
-  const ok=store.set(b.key,JSON.stringify({v:1,words:b.items}));
-  if(!ok) warn('저장 공간이 부족해 방금 바꾼 내용을 저장하지 못했어요. 오른쪽 위 설정에서 백업 파일로 저장해 두세요.');
+function save(b=book,lazy){                                     // lazy: 맞음/틀림처럼 잦은 변경. 다른 기기에는 모아서 보낸다
+  const ok=store.set(b.key,b.raw=JSON.stringify({v:1,words:b.items}));
+  if(ok) syncSoon(lazy); else warn('저장 공간이 부족해 방금 바꾼 내용을 저장하지 못했어요. 오른쪽 위 설정에서 백업 파일로 저장해 두세요.');
   return ok;
 }
 const cut=t=>t.length>28?t.slice(0,26).trimEnd()+'…':t;
@@ -479,6 +512,25 @@ function sortWords(mix){
 function filterWords(){
   const s=query.trim().toLowerCase();
   view=s?order.filter(w=>(w.en+'\n'+w.ko+'\n'+w.memo).toLowerCase().includes(s)):order;
+}
+function adopt(b,fresh){                                        // 밖에서 온 목록으로 바꾸되, 같은 단어는 같은 객체를 써서 수정 중인 단어가 끊기지 않게 한다
+  const old=new Map(b.items.map(w=>[w.id,w]));
+  b.items=fresh.map(w=>{const o=old.get(w.id);return o?Object.assign(o,w):{...w}});
+}
+function reread(){                                              // 같은 기기의 다른 창이 먼저 저장했으면 그 내용을 읽는다
+  let seen=false;
+  for(const b of Object.values(BOOKS)){
+    const raw=store.get(b.key); if(!raw||raw===b.raw) continue;
+    try{adopt(b,JSON.parse(raw).words.map(clean).filter(Boolean));b.raw=raw;seen||=b===book}catch{}
+  }
+  if(seen) redraw();
+}
+function redraw(){                                              // 밖에서 온 변경을 그린다. 펼쳐 둔 줄과 보던 자리는 그대로 둔다
+  const open=new Set([...listEl.querySelectorAll('.word.open')].map(li=>li.dataset.id)), low=$('tools').getBoundingClientRect().bottom;
+  const top=scrollY>4&&[...listEl.children].find(li=>li.getBoundingClientRect().bottom>low), id=top&&top.dataset.id, y=top&&top.getBoundingClientRect().top;
+  refresh({keep:true});
+  for(const li of listEl.children) if(open.has(li.dataset.id)){li.classList.add('open');describe(li,byId.get(li.dataset.id))}
+  const li=id&&[...listEl.children].find(li=>li.dataset.id===id); if(li) scrollBy(0,li.getBoundingClientRect().top-y);
 }
 function refresh({mix=false,keep=false}={}){
   sortWords(mix); filterWords();
@@ -520,7 +572,7 @@ function row(w){const li=tpl.cloneNode(true);paint(li,w);return li}
 function draw(){
   listEl.replaceChildren(...view.slice(0,shown).map(row));
   listEl.classList.toggle('demo',demo());
-  $('demoNote').hidden=!demo()||!!query.trim(); $('demoNote').textContent=book.demo;
+  $('demoNote').hidden=!demo()||!!query.trim(); $('demoNote').textContent=book.demo; $('demoLink').hidden=$('demoNote').hidden||!!hub;
   const s=query.trim(), none=$('none');
   none.hidden=!(s&&!view.length);
   none.firstElementChild.textContent=book.no(cut(s));
@@ -578,11 +630,11 @@ function mark(li,w,r){
   const {miss,hit,last,lastAt}=w;
   r==='x'?w.miss++:w.hit++;
   w.last=r; w.lastAt=Date.now();
-  if(!demo()) save();
+  if(!demo()) save(book,true);
   toggle(li,w,false); paint(li,w,true);
   toast(r==='x'?`‘${cut(w.en)}’ 틀림 ${w.miss}회`:`‘${cut(w.en)}’ 맞음`,'되돌리기',()=>{
     Object.assign(w,{miss,hit,last,lastAt});
-    if(!demo()) save();
+    if(!demo()) save(book,true);
     const li=rowOf(w); if(li) paint(li,w);
   });
 }
@@ -674,11 +726,11 @@ function openKey(then=null){
   keyThen=then; $('kIn').value=''; $('kErr').textContent='';
   keyDlg.showModal(); lock(true); $('kTitle').focus();
 }
-keyDlg.addEventListener('close',()=>lock(form.open));
+keyDlg.addEventListener('close',()=>unlock());
 $('kCancel').onclick=()=>keyDlg.close();
 $('kPaste').onclick=async()=>{
   try{const t=(await navigator.clipboard.readText()).trim();if(t){$('kIn').value=t;$('kErr').textContent=''}else $('kErr').textContent='복사한 내용이 없어요. 키를 먼저 복사해 주세요.'}
-  catch{$('kErr').textContent='여기서는 버튼으로 붙여넣을 수 없어요. 칸을 길게 눌러 붙여넣어 주세요.';$('kIn').focus()}
+  catch{$('kErr').textContent='여기서는 버튼으로 붙여넣을 수 없어요. 칸을 '+(PHONE?'길게 눌러':'누르고 Ctrl+V로')+' 붙여넣어 주세요.';$('kIn').focus()}
 };
 keyDlg.querySelector('form').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -805,6 +857,7 @@ const form=$('form'), fEn=$('fEn'), fKo=$('fKo'), fMemo=$('fMemo'), fMiss=$('fMi
 let editing=null, before='';
 const fields=()=>({book:ui.book,id:editing?.id||null,en:fEn.value,ko:fKo.value,memo:fMemo.value,miss:fMiss.value});
 const lock=on=>root.classList.toggle('lock',on);
+const unlock=()=>lock(!!document.querySelector('dialog[open]'));   // 다른 창이 이어서 열렸으면 그대로 잠가 둔다
 const formTitle=()=>{$('fTitle').textContent=editing?book.it+' 수정':'새 '+book.it};
 function openForm(w=null,{draft}={}){
   const v=draft||w||{en:'',ko:'',memo:'',miss:0};
@@ -979,8 +1032,9 @@ function submit(more,known){                                   // known: 확인�
   }
   hold=null;
   if(editing){
-    const w=editing;
-    Object.assign(w,{en,ko,memo,miss:whole(fMiss.value)});
+    const w=editing, was=JSON.parse(before), next={en,ko,memo,miss:whole(fMiss.value)};
+    for(const k in next) if(next[k]!==(k==='miss'?whole(was.miss):was[k])) w[k]=next[k];   // 고친 칸만 바꿔, 그사이 다른 기기에서 고친 칸을 덮지 않는다
+    w.mod=Date.now(); if(!book.items.includes(w)) book.items.push(w);
     const ok=save(), li=rowOf(w); if(li) paint(li,w);
     closeForm(); if(ok) toast(`‘${cut(en)}’ 수정했어요.`);
     return;
@@ -1214,13 +1268,13 @@ function byPhone(v){
 }
 async function byAi(v){
   const e=EAR[v.side];
-  if(!aiKey()) return failVoice(v,'이 아이폰에서는 말로 넣으려면 Gemini 키가 필요해요.',{key:true,after:()=>listen(v.side)});
+  if(!aiKey()) return failVoice(v,'이 기기에서 말로 넣으려면 Gemini 키가 필요해요.',{key:true,after:()=>listen(v.side)});
   let stream, ctx, spoke=false, quiet=0, total=0, floor=.004, timer; const bits=[];
   const off=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());if(ctx&&ctx.state!=='closed') ctx.close().catch(()=>{});ctx=null};
   v.finish=()=>{}; v.cancel=off;
   hear(v,'listen','마이크를 여는 중이에요. 허용할지 물으면 허용을 누르세요.');
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
-  catch(x){return failVoice(v,x?.name==='NotFoundError'?'마이크를 찾지 못했어요.':'마이크가 허용되지 않았어요. 앱을 닫았다 다시 열고, 물어보면 허용을 눌러 주세요. 묻지 않으면 아이폰 설정 > 앱 > Safari > 마이크를 확인하세요.')}
+  catch(x){return failVoice(v,x?.name==='NotFoundError'?'마이크를 찾지 못했어요.':PHONE?'마이크가 허용되지 않았어요. 앱을 닫았다 다시 열고, 물어보면 허용을 눌러 주세요. 묻지 않으면 아이폰 설정 > 앱 > Safari > 마이크를 확인하세요.':'마이크가 허용되지 않았어요. 주소창 옆의 사이트 설정에서 마이크를 허용해 주세요.')}
   if(voice!==v) return off();
   ctx=new (window.AudioContext||window.webkitAudioContext)(); const rate=ctx.sampleRate;
   ctx.resume?.().catch(()=>{});
@@ -1259,9 +1313,7 @@ function wav(bits,rate){                                        // 16kHz 한 채
     for(let j=a;j<b;j++) t+=all[j]||0;
     v.setInt16(44+i*2,Math.max(-1,Math.min(1,t/(b-a)))*32767,true);
   }
-  const u=new Uint8Array(v.buffer); let str='';
-  for(let i=0;i<u.length;i+=8192) str+=String.fromCharCode(...u.subarray(i,i+8192));
-  return btoa(str);
+  return b64(new Uint8Array(v.buffer));
 }
 function askEar(side,data){
   const en=side==='en', s=long(), other=text((en?fKo:fEn).value);
@@ -1303,8 +1355,8 @@ $('fCancel').onclick=cancelForm;
 $('addBtn').onclick=()=>openForm();
 $('delBtn').onclick=()=>{
   const w=editing, b=book, i=b.items.indexOf(w);
-  b.items.splice(i,1); save(); closeForm(); refresh({keep:true});
-  toast(`‘${cut(w.en)}’ 삭제했어요.`,'되돌리기',()=>{b.items.splice(i,0,w);save(b);refresh({keep:true})});
+  forget([w.id]); if(i>=0) b.items.splice(i,1); save(); closeForm(); refresh({keep:true});
+  toast(`‘${cut(w.en)}’ 삭제했어요.`,'되돌리기',()=>{forget([w.id],true);if(!b.items.some(x=>x.id===w.id)) b.items.splice(Math.max(i,0),0,w);save(b);refresh({keep:true})});
 };
 
 /* ── 백업 ──────────────────────────────────────────────────── */
@@ -1314,16 +1366,17 @@ $('menuBtn').onclick=()=>{
   $('backupBtn').disabled=!BOOKS.w.items.length&&!BOOKS.s.items.length;
   const k=aiKey();
   $('mKey').textContent=k?`키가 저장되어 있어요. 끝 네 글자는 ${k.slice(-4)}예요.`:'빈칸을 채워 주고, 짧은 예문을 만들고, 영어 문장이 맞는지도 봐 줘요. Google의 무료 키가 필요해요.';
-  paintPicks();
+  paintPicks(); paintSync();
   $('keyBtn').textContent=k?'키 바꾸기':'Gemini 키 넣기'; $('keyDel').hidden=!k;
   menu.showModal(); lock(true); $('mTitle').focus();
 };
-menu.addEventListener('close',()=>lock(false));
+menu.addEventListener('close',unlock);
 menu.addEventListener('click',e=>{if(e.clientY&&e.clientY<menu.getBoundingClientRect().top) menu.close()});   // 바깥을 누르면 닫기
 $('menuClose').onclick=()=>menu.close();
 function paintPicks(){
   const use=!Phone||ui.voice==='ai'?'ai':'phone';
-  $('mVoice').textContent=use==='ai'?'녹음을 Google로 보내 AI가 받아써요. Gemini 키와 인터넷이 필요해요.':'아이폰에 들어 있는 음성 인식을 써요. 안 되면 자동으로 AI 받아쓰기로 바뀌어요.';
+  document.querySelector('[data-voice=phone]').textContent=PHONE?'아이폰 인식':'브라우저 인식';
+  $('mVoice').textContent=use==='ai'?'녹음을 Google로 보내 AI가 받아써요. Gemini 키와 인터넷이 필요해요.':(PHONE?'아이폰에':'브라우저에')+' 들어 있는 음성 인식을 써요. 안 되면 자동으로 AI 받아쓰기로 바뀌어요.';
   for(const b of document.querySelectorAll('[data-voice]')){b.setAttribute('aria-pressed',b.dataset.voice===use);b.disabled=b.dataset.voice==='phone'&&!Phone}
   const on=ui.proof!=='off';
   $('mProof').textContent=on?(aiKey()?'':'Gemini 키를 넣으면 켜져요. ')+'문장집에 영어를 적으면 AI가 맞는 문장인지 보고, 고칠 곳이 있으면 비슷한 문장으로 제안해요. AI라서 틀릴 수 있어요. 적은 문장과 해석은 자동으로 Google에 전송돼요.':'문장은 보지 않고, 틀린 철자만 이 기기 안에서 찾아요.';
@@ -1357,20 +1410,253 @@ $('file').onchange=async e=>{
   try{const d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));file=Array.isArray(d)?{w:d,s:[]}:{w:d.words,s:d.sentences||[]}}catch{}
   menu.close();
   if(!Array.isArray(file?.w)||!Array.isArray(file.s)){toast('단어장에서 저장한 백업 파일이 아니에요. 파일을 다시 골라 주세요.');return}
-  const old={}, got={}; let skip=0;
+  const got={}, fresh=[]; let skip=0;
   for(const id in BOOKS){                                       // 이미 있는 것은 그대로 두고 없는 것만 더한다
     const b=BOOKS[id], key=w=>w.en.toLowerCase()+'\n'+w.ko, ids=new Set(b.items.map(w=>w.id)), keys=new Set(b.items.map(key)), add=[];
     for(const r of file[id]){
       const w=clean(r); if(!w||ids.has(w.id)||keys.has(key(w))) continue;
-      ids.add(w.id); keys.add(key(w)); add.push(w);
+      ids.add(w.id); keys.add(key(w)); add.push(w); fresh.push(w.id);
     }
-    old[id]=b.items; got[id]=add.length; skip+=file[id].length-add.length; b.items=[...b.items,...add];
+    got[id]=add.length; skip+=file[id].length-add.length; b.items=[...b.items,...add];
   }
   if(!got.w&&!got.s){toast('새로 불러올 것이 없어요. 이미 모두 있어요.');return}
-  const back=()=>{for(const id in BOOKS){BOOKS[id].items=old[id];save(BOOKS[id])}refresh()};
+  const back=()=>{forget(fresh);for(const id in BOOKS){const b=BOOKS[id];b.items=b.items.filter(w=>!fresh.includes(w.id));save(b)}refresh()};
+  forget(fresh,true);
   if(!save(BOOKS.w)||!save(BOOKS.s)){back();return}
   warn(''); refresh();
   toast([got.w&&`단어 ${got.w}개`,got.s&&`문장 ${got.s}개`].filter(Boolean).join(', ')+'를 불러왔어요.'+(skip?` 이미 있는 ${skip}개는 건너뛰었어요.`:''),'되돌리기',back);
+};
+
+/* ── 기기끼리 맞추기 ─────────────────────────────────────────
+   내 GitHub 비공개 저장소(voca-data)의 voca.json 하나를 가운데 두고, 앱을 열 때와 바뀔 때마다 받아서 합치고 올린다.
+   합칠 때는 지난번에 맞춘 내용(prior)과 견줘 양쪽에서 바뀐 것을 모두 살린다. 이 기기에서 직접 지운 것(gone)만 지운 것으로 친다. */
+const HUB='https://api.github.com/repos/', DATA='voca-data', FILE='voca.json';
+const OWNER=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'Joonyoung-Song';
+const UA=navigator.userAgent, PHONE=/iPhone|iPad|iPod|Android/.test(UA)||navigator.maxTouchPoints>1&&/Mac/.test(UA);
+const DEVICE=/iPhone|iPod/.test(UA)?'iPhone':/iPad/.test(UA)||PHONE&&/Mac/.test(UA)?'iPad':/Android/.test(UA)?'Android':/Windows/.test(UA)?'Windows-PC':/Mac/.test(UA)?'Mac':'PC';
+let hub=store.json(KEY.hub), prior=store.json(KEY.prior);      // hub: 연결 {token, repo, at}, prior: 지난번에 맞춘 내용 {sha, rev, log, at, w, s}
+let sent=store.json(KEY.sent)||[];                              // 올렸지만 답을 못 받은 것들 [{id, rev, w, s}]. w와 s는 prior에서 달라진 부분. 앱이 꺼져도 남겨, 다음에 저장소의 기록(log)에 id가 있으면 올라간 것으로 친다
+const gone=new Set(store.json(KEY.gone)||[]);
+let syncing=null, queued=false, syncTimer=0, syncDue=0, fails=0, syncErr=null;
+class SyncError extends Error{constructor(msg,fix){super(msg);this.fix=fix}}     // fix: 사용자가 손봐야 풀리는 문제
+function forget(ids,undo){                                      // 직접 지운 단어를 적어 둔다. undo: 되살렸을 때
+  if(!hub) return;
+  for(const id of ids) undo?gone.delete(id):gone.add(id);
+  store.set(KEY.gone,JSON.stringify([...gone]));
+}
+
+/* 합치기: b 지난번에 맞춘 것, l 이 기기의 것, r 저장소의 것 */
+const newer=(l,r)=>(l.mod||l.at)>=(r.mod||r.at)?l:r;
+function mergeItem(b,l,r){
+  const out={...r}, late=newer(l,r);
+  for(const k of ['en','ko','memo']){
+    if(l[k]===r[k]||b&&l[k]===b[k]) continue;                   // 저장소 쪽에서만 바뀌었다
+    if(b&&r[k]===b[k]){out[k]=l[k];continue}                    // 이 기기에서만 바뀌었다
+    out[k]=k!=='memo'||l[k].includes(r[k])||r[k].includes(l[k])?(k==='memo'?(l[k].length>r[k].length?l[k]:r[k]):late[k]||l[k]||r[k]):r[k]+'\n\n'+l[k];   // 둘 다 바뀌었으면 나중 것, 메모는 둘 다 남긴다
+  }
+  for(const k of ['miss','hit']) out[k]=b?Math.max(0,r[k]+l[k]-b[k]):Math.max(l[k],r[k]);   // 두 기기에서 표시한 횟수를 더한다
+  const same=(x,y)=>x.last===y.last&&x.lastAt===y.lastAt, m=b&&same(l,b)?r:b&&same(r,b)?l:l.lastAt>r.lastAt?l:r;
+  return Object.assign(out,{last:m.last,lastAt:m.lastAt,at:Math.min(l.at,r.at),mod:Math.max(l.mod,r.mod)});
+}
+const wrote=(x,y)=>x.en!==y.en||x.ko!==y.ko||x.memo!==y.memo;
+const inOrder=a=>[...a].sort((p,q)=>p.at-q.at||(p.id<q.id?-1:p.id>q.id?1:0));
+function mergeList(B,L,R,cut){
+  const map=a=>new Map(a.map(w=>[w.id,w])), b=map(B), l=map(L), r=map(R), key=w=>w.en.toLowerCase()+'\n'+w.ko, out=[];
+  const strange=new Map(R.filter(w=>!l.has(w.id)&&!b.has(w.id)&&!cut.has(w.id)).map(w=>[key(w),w]));
+  for(const w of L){                                            // 두 기기에서 따로 넣은 같은 단어는 하나로
+    const t=!r.has(w.id)&&!b.has(w.id)&&strange.get(key(w));
+    if(t){strange.delete(key(w));l.delete(w.id);l.set(t.id,{...w,id:t.id})}
+  }
+  for(const id of new Set([...r.keys(),...l.keys()])){
+    const was=b.get(id), mine=l.get(id), theirs=r.get(id);
+    if(mine&&theirs) out.push(mergeItem(was,mine,theirs));
+    else if(theirs){if(!cut.has(id)||was&&wrote(was,theirs)) out.push({...theirs})}   // 여기서 지웠어도 그사이 저쪽에서 고쳤으면 살린다
+    else if(!was||wrote(was,mine)) out.push({...mine});         // 새로 넣은 단어, 또는 저쪽에서 지웠지만 여기서 고친 단어
+  }
+  return inOrder(out);
+}
+const FIELDS=['id','en','ko','memo','at','miss','hit','last','lastAt','mod'];
+const pack=a=>a.map(w=>JSON.stringify(Object.fromEntries(FIELDS.filter((k,i)=>i<3||w[k]).map(k=>[k,w[k]])))).join(',\n');   // 한 줄에 하나씩, 빈 값은 뺀다
+const fileText=(d,rev,log)=>`{"app":"단어장","v":2,"rev":${rev},"log":${JSON.stringify(log)},"savedAt":"${new Date().toISOString()}","by":"${DEVICE}",\n"words":[\n${pack(d.w)}\n],\n"sentences":[\n${pack(d.s)}\n]}\n`;
+const tidy=a=>inOrder([...new Map(a.map(clean).filter(Boolean).map(w=>[w.id,w])).values()]);
+
+/* 저장소와 주고받기 */
+function b64(u){let t='';for(let i=0;i<u.length;i+=8192) t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)}
+async function hubCall(path,{method='GET',data,head,last}={}){
+  const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),20000), body=data&&JSON.stringify(data);
+  try{
+    const r=await fetch(HUB+hub.repo+path,{method,body,signal:stop.signal,cache:'no-store',keepalive:!!last&&!!body&&body.length<6e4,
+      headers:{authorization:'Bearer '+hub.token,...(body?{'content-type':'application/json'}:{}),...head}});
+    return {ok:r.ok,status:r.status,left:r.headers.get('x-ratelimit-remaining'),text:r.status===304?'':await r.text()};
+  }catch{
+    throw new SyncError('GitHub에 연결하지 못했어요. '+(navigator.onLine===false?'인터넷이 연결되면 자동으로 다시 맞춰요.':PHONE?'인터넷 연결을 확인해 주세요.':'인터넷 연결을 확인해 주세요. 회사 네트워크라면 GitHub가 막혀 있을 수 있어요.'));
+  }finally{clearTimeout(timer)}
+}
+function hubFail(r){
+  if(r.status===401) return new SyncError('연결 키가 만료됐거나 지워졌어요. 새 키를 만들어 다시 연결해 주세요.',true);
+  if(r.status===404) return new SyncError(`${DATA} 저장소를 찾지 못했어요. 저장소를 만들었는지, 연결 키를 만들 때 ${DATA}를 골랐는지 확인해 주세요.`,true);
+  if(r.status===429||r.status===403&&(r.left==='0'||/rate limit/i.test(r.text))) return new SyncError('GitHub 요청이 잠시 막혔어요. 조금 뒤 자동으로 다시 맞춰요.');
+  if(r.status===403) return new SyncError('연결 키에 쓰기 권한이 없어요. Permissions의 Contents를 Read and write로 해서 키를 다시 만들어 주세요.',true);
+  return new SyncError(`GitHub가 잠시 응답하지 않아요. 조금 뒤 자동으로 다시 맞춰요. (${r.status})`);
+}
+async function blobSha(t){                                      // GitHub가 파일을 가리키는 번호. 받은 내용으로 똑같이 계산한다
+  const u=new TextEncoder().encode(t), h=new TextEncoder().encode(`blob ${u.length}\0`), a=new Uint8Array(h.length+u.length);
+  a.set(h); a.set(u,h.length);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-1',a))].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function pull(){
+  const r=await hubCall('/contents/'+FILE,{head:{accept:'application/vnd.github.raw+json',...(prior?.sha?{'if-none-match':`"${prior.sha}"`}:{})}});
+  if(r.status===304) return prior;
+  if(r.status===404) return {sha:'',rev:prior?.rev||0,log:[],w:[],s:[]};   // 아직 파일이 없다
+  if(!r.ok) throw hubFail(r);
+  let d; try{d=JSON.parse(r.text);if(!Array.isArray(d.words)||!Array.isArray(d.sentences)) throw 0}
+  catch{throw new SyncError(`${DATA} 저장소의 ${FILE}을 읽지 못했어요. 직접 고쳤다면 되돌려 주세요. 이 기기의 단어와 문장은 그대로예요.`,true)}
+  const got={sha:await blobSha(r.text),rev:whole(d.rev),log:Array.isArray(d.log)?d.log.map(String):[],w:tidy(d.words),s:tidy(d.sentences)};
+  const up=sent.find(x=>got.log.includes(x.id));                // 답은 못 받았지만 올라가 있었다. 거기서부터 견준다. 같은 기준에서 올린 것은 하나만 받아들여진다
+  if(up) base({rev:up.rev,w:patch(prior?.w,up.w),s:patch(prior?.s,up.s)});
+  return prior&&got.rev<prior.rev&&Date.now()-prior.at<12e4?prior:got;   // 방금 올린 것보다 옛 내용이 늦게 온 것이면 버린다
+}
+async function push(M,R,last){
+  const id=Math.random().toString(36).slice(2,8), rev=Math.max(R.rev,prior?.rev||0)+1, log=[...R.log||[],id].slice(-300);
+  const data={message:`${DEVICE}: 단어 ${M.w.length}, 문장 ${M.s.length}`,content:b64(new TextEncoder().encode(fileText(M,rev,log))),...(R.sha?{sha:R.sha}:{})};
+  sent=[...sent,{id,rev,w:differ(prior?.w,M.w),s:differ(prior?.s,M.s)}].slice(-40); keepSent();
+  const r=await hubCall('/contents/'+FILE,{method:'PUT',data,last});
+  if(r.status===409||r.status===422){                           // 그사이 다른 기기가 먼저 올렸다. 다시 받아 합친다
+    sent=sent.filter(x=>x.id!==id); keepSent();
+    return null;
+  }
+  if(!r.ok) throw hubFail(r);
+  return {sha:JSON.parse(r.text).content.sha,rev,log,w:M.w,s:M.s};
+}
+function take(M){                                               // 합친 결과를 이 기기에 옮긴다
+  let add=0, del=0, seen=false;
+  for(const id in BOOKS){
+    const b=BOOKS[id]; if(pack(inOrder(b.items))===pack(M[id])) continue;
+    const was=new Set(b.items.map(w=>w.id)), now=new Set(M[id].map(w=>w.id));
+    for(const i of now) if(!was.has(i)) add++;
+    for(const i of was) if(!now.has(i)) del++;
+    adopt(b,M[id]); seen||=b===book;
+    if(!store.set(b.key,b.raw=JSON.stringify({v:1,words:b.items}))) warn('저장 공간이 부족해 다른 기기에서 온 내용을 저장하지 못했어요.');
+  }
+  if(seen) redraw();
+  return {add,del};
+}
+function base(d){                                               // 견줄 기준을 바꾼다. 옛 기준에서 올리다 만 것은 이미 들어 있거나, 앞으로도 받아들여지지 않는다
+  prior={sha:d.sha||'',rev:d.rev,log:d.log||[],at:Date.now(),w:d.w,s:d.s};
+  if(!store.set(KEY.prior,JSON.stringify(prior))) store.del(KEY.prior);   // 옛 기준이 남으면 횟수가 두 번 더해지므로 차라리 지운다
+  sent=[]; keepSent();
+}
+const keepSent=()=>{sent.length&&store.set(KEY.sent,JSON.stringify(sent))||store.del(KEY.sent)};
+const differ=(a=[],b)=>{const old=new Map(a.map(w=>[w.id,pack([w])])), now=new Set(b.map(w=>w.id));return {put:b.filter(w=>old.get(w.id)!==pack([w])),del:[...old.keys()].filter(id=>!now.has(id))}};
+const patch=(a=[],d)=>{const m=new Map(a.map(w=>[w.id,w]));for(const id of d.del) m.delete(id);for(const w of d.put) m.set(w.id,w);return inOrder([...m.values()])};
+const unsent=()=>!!gone.size||Object.keys(BOOKS).some(id=>pack(inOrder(BOOKS[id].items))!==pack(prior?.[id]||[]));
+async function round(look,last){                                // look: 다른 기기의 변경까지 확인. 아니면 이 기기의 변경만 곧바로 올려 본다
+  const sum={add:0,del:0};
+  if(canStore&&hub.at){prior=store.json(KEY.prior);sent=store.json(KEY.sent)||[]}   // 같은 기기의 다른 창이 먼저 맞췄을 수 있다
+  for(let n=0;n<6;n++){
+    const R=!look&&!n&&prior?.sha&&!sent.length?prior:await pull(), M={};
+    reread(); const went=[...gone];
+    for(const id in BOOKS) M[id]=mergeList(R.sha&&prior?.[id]||[],BOOKS[id].items,R[id],gone);
+    const got=take(M); sum.add+=got.add; sum.del+=got.del;
+    if(R.sha&&R!==prior) base(R);                               // 저장소의 변경은 이제 이 기기에 다 들어왔다. 올리기에 실패해도 두 번 더하지 않는다
+    const same=R.sha&&pack(M.w)===pack(R.w)&&pack(M.s)===pack(R.s), up=same?null:await push(M,R,last);
+    if(same||up){
+      if(up) base(up);
+      if(!sent.length){for(const id of went) gone.delete(id);store.set(KEY.gone,JSON.stringify([...gone]))}   // 답을 못 받은 것이 남아 있으면, 거기 든 단어를 지웠을 수 있어 지운 기록도 남긴다
+      return sum;
+    }
+    await new Promise(r=>setTimeout(r,200+Math.random()*400*(n+1)));
+  }
+  throw new SyncError('여러 기기에서 한꺼번에 바뀌어 아직 맞추지 못했어요. 조금 뒤 자동으로 다시 맞춰요.');
+}
+function sync(look,last){
+  if(!hub) return Promise.resolve();
+  if(syncing){queued=true;return syncing}
+  clearTimeout(syncTimer); syncTimer=syncDue=0; queued=false;
+  const mine=hub, go=()=>round(look,last);
+  syncing=(navigator.locks&&!last?navigator.locks.request('voca-sync',go):go()).then(   // 창을 여러 개 열어도 한 번에 하나씩
+    n=>{
+    if(hub!==mine) return;
+    syncErr=null; fails=0; hub.at=Date.now(); store.set(KEY.hub,JSON.stringify(hub));
+    if((n.add||n.del)&&!toastDo&&!document.querySelector('dialog[open]')) toast(!n.del?`다른 기기에서 넣은 ${n.add}개를 가져왔어요.`:!n.add?`다른 기기에서 지운 ${n.del}개를 뺐어요.`:`다른 기기의 변경을 가져왔어요. 추가 ${n.add}, 삭제 ${n.del}`);
+  },e=>{
+    if(!(e instanceof SyncError)) console.error(e);
+    syncErr=e instanceof SyncError?e:new SyncError('맞추지 못했어요. 조금 뒤 자동으로 다시 맞춰요.'); fails++;
+  }).finally(()=>{syncing=null;paintSync();if(queued) syncSoon()});
+  paintSync();
+  return syncing;
+}
+function syncSoon(lazy){                                        // 넣고 고치고 지운 것은 바로, 맞음/틀림은 20초마다 모아서
+  if(!hub) return;
+  const due=Date.now()+(lazy?20000:500); if(lazy&&syncDue&&syncDue<=due) return;
+  clearTimeout(syncTimer); syncDue=due; syncTimer=setTimeout(()=>sync(false),due-Date.now());
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) sync(true);else if(syncTimer) sync(false,true)});
+addEventListener('pagehide',()=>{if(syncTimer) sync(false,true)});
+addEventListener('online',()=>sync(true));
+addEventListener('focus',()=>{if(hub&&!syncErr?.fix&&Date.now()-hub.at>8000) sync(true)});
+setInterval(()=>{if(hub&&!document.hidden&&!syncErr?.fix) sync(true)},60000);
+
+const when=t=>`${today(t)?'':day(t)+' '}${new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}`;
+function paintSync(){
+  const fix=!!syncErr?.fix, note=$('syncNote');
+  $('mSync').textContent=hub?'연결되어 있어요. 단어나 문장을 바꾸면 연결한 다른 기기에도 자동으로 반영돼요.':'폰과 PC에서 같은 단어장을 볼 수 있어요. 내 GitHub의 비공개 저장소에 보관해요.';
+  $('mSyncAt').textContent=!hub?'':syncErr?syncErr.message:syncing?'맞추는 중이에요.':hub.at?`마지막으로 맞춘 시각: ${when(hub.at)}`:'';
+  $('linkBtn').textContent=!hub?'연결하기':fix?'다시 연결하기':'지금 맞추기'; $('linkOff').hidden=!hub;
+  $('mBack').textContent=hub?'단어와 문장은 이 기기와 내 GitHub의 voca-data 저장소에 함께 저장돼요. 파일로 따로 보관하고 싶을 때 백업하세요.':'단어와 문장은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸면 사라질 수 있으니 가끔 백업 파일을 저장해 두세요.';
+  note.hidden=!(hub&&syncErr&&(fix||fails>1&&navigator.onLine!==false&&unsent()));   // 저절로 풀리지 않는 문제만 첫 화면에 알린다
+  note.firstElementChild.textContent=note.hidden?'':(fix?'':'아직 다른 기기에 반영되지 않은 변경이 있어요. ')+syncErr.message;
+  $('demoLink').hidden=$('demoNote').hidden||!!hub;
+}
+/* 연결 화면 */
+const linkDlg=$('link');
+function openLink(){
+  const d=new Date(), two=n=>String(n).padStart(2,'0');
+  $('lRepo').href=`https://github.com/new?name=${DATA}&visibility=private&description=${encodeURIComponent('단어장 앱 데이터')}`;
+  $('lToken').href=`https://github.com/settings/personal-access-tokens/new?name=voca-${DEVICE}-${two(d.getMonth()+1)}${two(d.getDate())}${two(d.getHours())}${two(d.getMinutes())}&description=${encodeURIComponent('단어장 앱 연결')}&expires_in=365&contents=write`;
+  $('lIn').value=''; $('lErr').textContent=''; $('lSave').disabled=false; $('lSave').textContent='연결';
+  if(menu.open) menu.close();
+  linkDlg.showModal(); lock(true); linkDlg.scrollTop=0; $('lTitle').focus();
+}
+$('lCancel').onclick=()=>linkDlg.close();
+linkDlg.addEventListener('close',unlock);
+$('lPaste').onclick=async()=>{
+  try{$('lIn').value=(await navigator.clipboard.readText()).trim();$('lErr').textContent=''}
+  catch{$('lErr').textContent='여기서는 바로 붙여넣을 수 없어요. 위 칸을 '+(PHONE?'길게 눌러 붙여넣어 주세요.':'누르고 Ctrl+V로 붙여넣어 주세요.')}
+};
+linkDlg.querySelector('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const token=$('lIn').value.replace(/\s+/g,''), b=$('lSave'), say=t=>{$('lErr').textContent=t}; if(b.disabled) return;
+  if(!token) return say('복사한 연결 키를 붙여넣어 주세요.');
+  if(/^gh[a-z]_/.test(token)) return say('이 키는 권한이 너무 넓어요. 위 2번 링크에서 만든 키(github_pat_로 시작)를 넣어 주세요.');
+  if(!/^github_pat_\w{20,}$/.test(token)) return say('연결 키는 github_pat_로 시작해요. 키 전체를 다시 복사해 주세요.');
+  say(''); b.disabled=true; b.textContent='확인 중';
+  await syncing;
+  const old=hub, repo=OWNER+'/'+DATA;
+  try{
+    syncing=(async()=>{                                         // 연결하는 동안 다른 맞추기가 끼어들지 않게 한다
+      hub={token,repo,at:0};
+      const r=await hubCall(''); if(!r.ok) throw hubFail(r);
+      if(JSON.parse(r.text).private!==true) throw new SyncError(`${DATA} 저장소가 누구나 볼 수 있는 공개 상태예요. GitHub에서 비공개(Private)로 바꾼 뒤 다시 연결해 주세요.`,true);
+      if(old?.repo!==repo){prior=null;sent=[];for(const k of ['prior','sent','gone']) store.del(KEY[k]);gone.clear()}
+      await round(true);
+    })();
+    await syncing;
+    hub.at=Date.now(); syncErr=null; fails=0; store.set(KEY.hub,JSON.stringify(hub));
+    linkDlg.close(); refresh({keep:true});
+    toast(`연결했어요. 단어 ${BOOKS.w.items.length}개, 문장 ${BOOKS.s.items.length}개를 함께 봐요.`);
+  }catch(x){
+    hub=old; if(!(x instanceof SyncError)) console.error(x);
+    say(x instanceof SyncError?x.message:'연결하지 못했어요. 다시 눌러 주세요.');
+  }finally{syncing=null;b.disabled=false;b.textContent='연결';paintSync();if(queued) syncSoon()}
+});
+$('linkBtn').onclick=()=>{if(!hub||syncErr?.fix) openLink();else sync(true)};
+$('demoLink').onclick=openLink;
+$('syncNote').lastElementChild.onclick=()=>$('menuBtn').click();
+$('linkOff').onclick=()=>{
+  const old=hub, was=prior;
+  hub=prior=syncErr=null; sent=[]; for(const k of ['hub','prior','sent']) store.del(KEY[k]); paintSync(); menu.close();
+  toast('연결을 끊었어요. 이 기기의 단어와 문장은 그대로 남아요.','되돌리기',()=>{hub=old;prior=was;store.set(KEY.hub,JSON.stringify(hub));if(was) store.set(KEY.prior,JSON.stringify(was));paintSync();sync(true)});
 };
 
 /* ── 위쪽 버튼 ─────────────────────────────────────────────── */
@@ -1401,7 +1687,13 @@ wear();
   if(back) scrollTo(0,p.y);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden) store.set(KEY.pos,JSON.stringify({book:ui.book,y:scrollY,shown,t:Date.now()}))});
-addEventListener('storage',e=>{if(Object.values(BOOKS).some(b=>b.key===e.key)&&!form.open){load();refresh({keep:true})}});
+addEventListener('storage',e=>{                                  // 같은 기기의 다른 창에서 바꾼 내용
+  if(Object.values(BOOKS).some(b=>b.key===e.key)) reread();
+  else if(e.key===KEY.hub){hub=store.json(KEY.hub);paintSync()}
+  else if(e.key===KEY.prior) prior=store.json(KEY.prior);
+  else if(e.key===KEY.gone){gone.clear();for(const id of store.json(KEY.gone)||[]) gone.add(id)}
+});
+paintSync(); sync(true);
 addEventListener('touchstart',()=>{},{passive:true});           // iOS에서 :active 표시가 동작하게
 
 setTimeout(loadDict,1200);
