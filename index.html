@@ -2369,7 +2369,12 @@ const clock=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0'), sp
 function pickWords(){                                           // 자주 틀렸거나 새로 넣은 단어를 먼저, 방금 보인 것과 지난 통화에서 쓴 것은 뒤로
   const past=new Set([...picks,...(calls[0]?.words||[]).filter(w=>w.used)].map(w=>w.en));
   const rank=w=>Math.random()*3+Math.min(w.miss||0,3)+(Date.now()-w.at<12096e5)-(past.has(w.en)?4:0);
-  picks=BOOKS.w.items.filter(w=>w.en&&w.ko&&nWords(w.en)<5).map(w=>[rank(w),w]).sort((a,b)=>b[0]-a[0]).slice(0,5).map(([,w])=>({en:w.en,ko:w.ko}));
+  picks=BOOKS.w.items.filter(w=>w.en&&w.ko&&nWords(w.en)<5).map(w=>[rank(w),w]).sort((a,b)=>b[0]-a[0]).slice(0,5).map(([,w])=>({id:w.id,en:w.en,ko:w.ko}));
+}
+function redial(x){                                             // 그 통화에 나온 단어 그대로 바로 다시 건다. 그사이 단어장에서 고친 단어는 고친 대로, 지운 단어는 그때 내용으로
+  const all=BOOKS.w.items;
+  picks=x.words.map(w=>{const b=all.find(i=>w.id&&i.id===w.id)||all.find(i=>i.en===w.en);return {id:b?.id||w.id,en:b?.en||w.en,ko:b?.ko||w.ko,gone:!b}});
+  dial();
 }
 /* 내가 그 단어를 말했는지: 변화형도 치고, 표현은 사이에 다른 말이 조금 끼어도 친다 */
 const ODDS=['be is am are was were been being','have has had','do does did done','take took taken','get got gotten','go went gone','make made','come came','give gave given','bring brought','keep kept','fall fell fallen','break broke broken','run ran','hold held','stand stood','lose lost','find found','think thought','pay paid','meet met','catch caught','draw drew drawn','rise rose risen','arise arose arisen','grow grew grown','know knew known','see saw seen','speak spoke spoken','write wrote written','begin began begun','choose chose chosen','drive drove driven','lead led','leave left','feel felt','build built','spend spent','sell sold','tell told','teach taught','buy bought','win won','bear bore borne','bind bound','seek sought','shrink shrank shrunk','undergo underwent undergone','withstand withstood','withdraw withdrew withdrawn','overcome overcame','undertake undertook undertaken','foresee foresaw foreseen','stick stuck','strike struck','tear tore torn','wear wore worn','throw threw thrown','freeze froze frozen','hide hid hidden','lay laid','lend lent','send sent','bend bent','sink sank sunk','swear swore sworn','mean meant','deal dealt','lie lay lain'].map(x=>x.split(' '));
@@ -2651,7 +2656,7 @@ function letGo(c){                                              // 마이크와 
 }
 function record(c){
   const flat=t=>t.replace(/\s+/g,' ').trim(), lines=c.lines.filter(l=>l.text.trim());
-  return {id:c.id,at:c.at,sec:Math.round((Date.now()-c.up)/1000),words:c.words.map(({en,ko,used})=>({en,ko,used:!!used})),
+  return {id:c.id,at:c.at,sec:Math.round((Date.now()-c.up)/1000),words:c.words.map(({id,en,ko,used})=>({id,en,ko,used:!!used})),
     lines:lines.map(l=>({me:l.me,text:flat(l.text),...(l.ko?{ko:l.ko}:{})})),fix:lines.flatMap((l,i)=>l.me&&l.fix?[{...l.fix,i,en:flat(l.text)}]:[])};
 }
 function saveCall(c){if(!c.up||!c.lines.some(l=>l.me&&l.text.trim())) return null;const x=record(c);calls=[x,...calls.filter(y=>y.id!==x.id)].slice(0,10);keepCalls();return x}
@@ -2721,7 +2726,7 @@ function paintCall(){
   box.replaceChildren(...(seen?afterCall(seen):beforeCall()));
 }
 function beforeCall(){
-  picks=picks.filter(w=>BOOKS.w.items.some(x=>x.en===w.en)); if(!picks.length) pickWords();
+  picks=picks.filter(w=>w.gone||BOOKS.w.items.some(x=>x.en===w.en)); if(!picks.length) pickWords();
   if(!picks.length) return [node('p','cSay','단어장에 있는 단어로 통화해요. 먼저 단어를 넣어 주세요.'),node('div','dRow',press('단어 추가',()=>{setBook('w');$('addBtn').click()}))];
   const now=PACE[ui.pace]?ui.pace:'mid', go=press('',()=>dial(),'cGo'), pace=node('div','cPace',...Object.entries(PACE).map(([k,[t,,n]])=>{const b=press(t,()=>{ui.pace=k;saveUi();paintCall()});b.append(node('small','',n+'배'));b.setAttribute('aria-pressed',k===now);return b}));
   go.append(icon('call'),'전화 걸기'); pace.setAttribute('role','group'); pace.setAttribute('aria-label','AI가 말하는 속도');
@@ -2812,7 +2817,7 @@ function afterCall(x){
   if(bad.length) kids.push(node('h2','',`고칠 문장 ${bad.length}개`),...bad.map(f=>{const c=node('div','cCard',node('p','cMine',f.en),...fixNodes(f),node('div','dRow',bookNode(f)));c.querySelector('h2')?.remove();return c}));
   if(good.length) kids.push(node('h2','',`맞게 말한 문장 ${good.length}개`),node('ul','cGood',...good.map(f=>{const l=node('li','',icon('o'),node('span','',f.to));l.lang='en';return l})));
   if(x.fix.length) kids.push(node('p','cSay','받아쓴 글과 AI의 교정이라 실제로 한 말과 다르거나 틀릴 수 있어요.'));
-  kids.push(node('div','dRow',press(talkOpen?'대화 접기':'대화 전체 보기',()=>{talkOpen=!talkOpen;paintCall()}),press('다시 전화하기',()=>{seen=null;lateErr=null;pickWords();paintCall();scrollTo(0,0)})));
+  kids.push(node('div','dRow',press(talkOpen?'대화 접기':'대화 전체 보기',()=>{talkOpen=!talkOpen;paintCall()}),press('다시 전화하기',()=>redial(x))));
   if(talkOpen) kids.push(node('ul','cTalk',...x.lines.map(l=>{const e=node('li','',node('b','',l.me?'나':'AI'),l.text,l.ko?node('span','',l.ko):'');e.lang='en';return e})));
   return kids;
 }
