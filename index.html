@@ -645,7 +645,7 @@ dialog::backdrop{background:rgba(20,12,8,.5)}
 'use strict';
 const $=id=>document.getElementById(id);
 const root=document.documentElement, body=document.body;
-const KEY={ui:'vocab.ui.v1',draft:'vocab.draft.v1',pos:'vocab.pos.v1',ai:'vocab.ai.v1',hub:'vocab.sync.v1',prior:'vocab.base.v1',gone:'vocab.gone.v1',sent:'vocab.sent.v1',dict:'vocab.dict.v1',fix:'vocab.fix.v1',call:'vocab.call.v1',use:'vocab.use.v1'};
+const KEY={ui:'vocab.ui.v1',draft:'vocab.draft.v1',pos:'vocab.pos.v1',ai:'vocab.ai.v1',hub:'vocab.sync.v1',prior:'vocab.base.v1',gone:'vocab.gone.v1',beat:'vocab.beat.v1',sent:'vocab.sent.v1',dict:'vocab.dict.v1',fix:'vocab.fix.v1',call:'vocab.call.v1',use:'vocab.use.v1'};
 
 /* ── 저장소: 이 기기의 localStorage ─────────────────────────── */
 let canStore=true;
@@ -2846,7 +2846,7 @@ const DEVICE=/iPhone|iPod/.test(UA)?'iPhone':/iPad/.test(UA)||PHONE&&/Mac/.test(
 let hub=store.json(KEY.hub), prior=store.json(KEY.prior);      // hub: 연결 {token, repo, at}, prior: 지난번에 맞춘 내용 {sha, rev, log, at, w, s}
 let sent=store.json(KEY.sent)||[];                              // 올렸지만 답을 못 받은 것들 [{id, rev, w, s}]. w와 s는 prior에서 달라진 부분. 앱이 꺼져도 남겨, 다음에 저장소의 기록(log)에 id가 있으면 올라간 것으로 친다
 const gone=new Set(store.json(KEY.gone)||[]);
-let syncing=null, queued=false, syncTimer=0, syncDue=0, fails=0, syncErr=null;
+let syncing=null, queued=0, syncTimer=0, syncDue=0, fails=0, syncErr=null, asked=0, told='';   // queued: 끝나면 이어서 할 일(1 올리기, 2 받아 보기까지), asked: '지금 맞추기'를 누른 시각, told: 그 결과
 class SyncError extends Error{constructor(msg,fix){super(msg);this.fix=fix}}     // fix: 사용자가 손봐야 풀리는 문제
 function forget(ids,undo){                                      // 직접 지운 단어를 적어 둔다. undo: 되살렸을 때
   if(!hub) return;
@@ -2891,15 +2891,20 @@ const tidy=a=>inOrder([...new Map(a.map(clean).filter(Boolean).map(w=>[w.id,w]))
 
 /* 저장소와 주고받기 */
 function b64(u){let t='';for(let i=0;i<u.length;i+=8192) t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)}
+const flying=new Set();                                         // 답을 기다리는 요청 {at, cut, back}
 async function hubCall(path,{method='GET',data,head,last}={}){
-  const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),20000), body=data&&JSON.stringify(data);
+  const stop=new AbortController(), body=data&&JSON.stringify(data), job={at:Date.now()}; let timer;
+  const late=new Promise((_,no)=>{job.cut=back=>{job.back=back;stop.abort();no(0)};timer=setTimeout(job.cut,20000)});   // 아이폰은 앱이 물러났다 돌아오면 요청이 끊어도 답 없이 굳을 때가 있다. 그래서 요청이 끝나기를 기다리지 않는다
+  flying.add(job);
   try{
-    const r=await fetch(HUB+hub.repo+path,{method,body,signal:stop.signal,cache:'no-store',keepalive:!!last&&!!body&&body.length<6e4,
-      headers:{authorization:'Bearer '+hub.token,...(body?{'content-type':'application/json'}:{}),...head}});
-    return {ok:r.ok,status:r.status,left:r.headers.get('x-ratelimit-remaining'),text:r.status===304?'':await r.text()};
+    return await Promise.race([late,(async()=>{
+      const r=await fetch(HUB+hub.repo+path,{method,body,signal:stop.signal,cache:'no-store',keepalive:!!last&&!!body&&body.length<6e4,
+        headers:{authorization:'Bearer '+hub.token,...(body?{'content-type':'application/json'}:{}),...head}});
+      return {ok:r.ok,status:r.status,left:r.headers.get('x-ratelimit-remaining'),text:r.status===304?'':await r.text()};
+    })()]);
   }catch{
-    throw new SyncError('GitHub에 연결하지 못했어요. '+(navigator.onLine===false?'인터넷이 연결되면 자동으로 다시 맞춰요.':PHONE?'인터넷 연결을 확인해 주세요.':'인터넷 연결을 확인해 주세요. 회사 네트워크라면 GitHub가 막혀 있을 수 있어요.'));
-  }finally{clearTimeout(timer)}
+    throw Object.assign(new SyncError((job.back?'앱을 벗어난 사이 연결이 끊겼어요. ':stop.signal.aborted?'GitHub가 20초 동안 답하지 않았어요. ':'GitHub에 연결하지 못했어요. ')+(navigator.onLine===false?'인터넷이 연결되면 자동으로 다시 맞춰요.':`인터넷 연결을 확인해 주세요. 회사 ${PHONE?'와이파이':'네트워크'}라면 GitHub가 막혀 있을 수 있어요.`)),{net:true,back:job.back});
+  }finally{clearTimeout(timer);flying.delete(job)}
 }
 function hubFail(r){
   if(r.status===401) return new SyncError('연결 키가 만료됐거나 지워졌어요. 새 키를 만들어 다시 연결해 주세요.',true);
@@ -2978,20 +2983,40 @@ async function round(look,last){                                // look: 다른 
   }
   throw new SyncError('여러 기기에서 한꺼번에 바뀌어 아직 맞추지 못했어요. 조금 뒤 자동으로 다시 맞춰요.');
 }
+/* 창을 여러 개 열어도 한 번에 하나씩 맞춘다. 아이폰은 물러난 앱이나 새로 열리기 전의 앱이 차례를 쥔 채 굳는 일이 있다.
+   맞추는 창은 1.5초마다 기척을 남기고, 기다리는 쪽은 4초 넘게 기척이 없으면 차례를 빼앗아 온다 */
+function alone(go){
+  if(!navigator.locks) return go();
+  return new Promise((yes,no)=>{
+    const from=Date.now(), stop=new AbortController(); let begun=false, poll=0;
+    const start=()=>{
+      if(begun) return; begun=true; clearInterval(poll);
+      const beat=()=>store.set(KEY.beat,String(Date.now())), t=(beat(),setInterval(beat,1500)), p=go();
+      p.then(yes,no); return p.catch(()=>{}).then(()=>{clearInterval(t);store.del(KEY.beat)});
+    };
+    poll=setInterval(()=>{
+      const n=Date.now(); if(n-from<4000||n-from<6e4&&n-whole(store.json(KEY.beat))<4000) return;
+      stop.abort(); navigator.locks.request('voca-sync',{steal:true},()=>{}).catch(()=>{}); start();
+    },500);
+    navigator.locks.request('voca-sync',{signal:stop.signal},start).catch(()=>start());
+  });
+}
 function sync(look,last){
   if(!hub) return Promise.resolve();
-  if(syncing){queued=true;return syncing}
-  clearTimeout(syncTimer); syncTimer=syncDue=0; queued=false;
-  const mine=hub, go=()=>round(look,last);
-  syncing=(navigator.locks&&!last?navigator.locks.request('voca-sync',go):go()).then(   // 창을 여러 개 열어도 한 번에 하나씩
-    n=>{
+  if(syncing){queued=Math.max(queued,look?2:1);return syncing}
+  clearTimeout(syncTimer); syncTimer=syncDue=0; queued=0; if(!asked) told='';
+  const mine=hub, go=()=>round(look,last); let lost=false;
+  syncing=(last?go():alone(go)).then(n=>{
     if(hub!==mine) return;
     syncErr=null; fails=0; hub.at=Date.now(); store.set(KEY.hub,JSON.stringify(hub));
     if((n.add||n.del)&&!toastDo&&!document.querySelector('dialog[open]')) toast(!n.del?`다른 기기에서 넣은 ${n.add}개를 가져왔어요.`:!n.add?`다른 기기에서 지운 ${n.del}개를 뺐어요.`:`다른 기기의 변경을 가져왔어요. 추가 ${n.add}, 삭제 ${n.del}`);
   },e=>{
+    if(e?.back){queued=2;return}                                // 앱이 물러난 사이 굳은 요청을 끊은 것이라 바로 다시 한다
     if(!(e instanceof SyncError)) console.error(e);
-    syncErr=e instanceof SyncError?e:new SyncError('맞추지 못했어요. 조금 뒤 자동으로 다시 맞춰요.'); fails++;
-  }).finally(()=>{syncing=null;paintSync();if(queued) syncSoon()});
+    syncErr=e instanceof SyncError?e:new SyncError('맞추지 못했어요. 조금 뒤 자동으로 다시 맞춰요.');
+    lost=!!syncErr.net; const wait=lost&&navigator.onLine!==false&&[2000,6000,20000][fails]; fails++;
+    if(wait) setTimeout(()=>{if(syncErr&&!syncing&&!document.hidden) sync(true)},wait);   // 앱을 막 열었을 때는 인터넷이 늦게 붙기도 한다
+  }).finally(()=>{syncing=null;paintSync();if(lost) queued=0;else if(queued>1) sync(true);else if(queued) syncSoon()});   // 연결이 안 된 것이면 곧바로 또 하지 않고 위에서 정한 만큼 쉬었다 한다
   paintSync();
   return syncing;
 }
@@ -3000,7 +3025,11 @@ function syncSoon(lazy){                                        // 넣고 고치
   const due=Date.now()+(lazy?20000:500); if(lazy&&syncDue&&syncDue<=due) return;
   clearTimeout(syncTimer); syncDue=due; syncTimer=setTimeout(()=>sync(false),due-Date.now());
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden) sync(true);else if(syncTimer) sync(false,true)});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(syncTimer) sync(false,true);return}
+  for(const j of flying) if(Date.now()-j.at>5000) j.cut(true);   // 물러나 있던 사이의 요청은 돌아오지 않을 수 있어 끊고 새로 한다
+  sync(true);
+});
 addEventListener('pagehide',()=>{if(syncTimer) sync(false,true)});
 addEventListener('online',()=>sync(true));
 addEventListener('focus',()=>{if(hub&&!syncErr?.fix&&Date.now()-hub.at>8000) sync(true)});
@@ -3010,12 +3039,27 @@ const when=t=>`${today(t)?'':day(t)+' '}${new Date(t).toLocaleTimeString('ko-KR'
 function paintSync(){
   const fix=!!syncErr?.fix, note=$('syncNote');
   $('mSync').textContent=hub?'연결되어 있어요. 단어나 문장을 바꾸면 연결한 다른 기기에도 자동으로 반영돼요.':'폰과 PC에서 같은 단어장을 볼 수 있어요. 내 GitHub의 비공개 저장소에 보관해요.';
-  $('mSyncAt').textContent=!hub?'':syncErr?syncErr.message:syncing?'맞추는 중이에요.':hub.at?`마지막으로 맞춘 시각: ${when(hub.at)}`:'';
-  $('linkBtn').textContent=!hub?'연결하기':fix?'다시 연결하기':'지금 맞추기'; $('linkOff').hidden=!hub;
+  const sec=asked?Math.floor((Date.now()-asked)/1000):0;
+  $('mSyncAt').textContent=!hub?'':asked?'맞추는 중이에요.'+(sec>2?` ${sec}초 지났어요.`:''):syncErr?syncErr.message:told||(syncing?'맞추는 중이에요.':hub.at?`마지막으로 맞춘 시각: ${when(hub.at)}`:'');
+  $('linkBtn').textContent=!hub?'연결하기':asked?'맞추는 중':fix?'다시 연결하기':'지금 맞추기'; $('linkBtn').disabled=!!asked; $('linkOff').hidden=!hub;
   $('mBack').textContent=hub?'단어와 문장은 이 기기와 내 GitHub의 voca-data 저장소에 함께 저장돼요. 파일로 따로 보관하고 싶을 때 백업하세요.':'단어와 문장은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸면 사라질 수 있으니 가끔 백업 파일을 저장해 두세요.';
-  note.hidden=!(hub&&syncErr&&(fix||fails>1&&navigator.onLine!==false&&unsent()));   // 저절로 풀리지 않는 문제만 첫 화면에 알린다
+  note.hidden=!(hub&&syncErr&&(fix||fails>(syncErr.net?3:1)&&navigator.onLine!==false&&unsent()));   // 저절로 풀리지 않는 문제만 첫 화면에 알린다
   note.firstElementChild.textContent=note.hidden?'':(fix?'':'아직 다른 기기에 반영되지 않은 변경이 있어요. ')+syncErr.message;
   $('demoLink').hidden=$('demoNote').hidden||!!hub;
+}
+async function syncNow(){                                       // '지금 맞추기'. 끝나면 몇 개가 되었는지 알려 준다
+  if(asked) return;
+  const all=()=>Object.values(BOOKS).map(b=>b.items), ids=a=>new Set(a.flat().map(w=>w.id)), text=a=>a.map(x=>pack(inOrder(x))).join('\n\n'), had=ids(all()), was=text(all());
+  asked=Date.now(); told=''; syncErr=null; const tick=setInterval(paintSync,1000); paintSync();
+  for(const j of flying) if(asked-j.at>3000) j.cut(true);       // 하던 요청이 늦어지고 있었으면 끊고 새로 한다
+  await sync(true); while(syncing&&!syncErr) await syncing;
+  clearInterval(tick); asked=0;
+  if(hub&&!syncErr){
+    const now=ids(all()), add=[...now].filter(i=>!had.has(i)).length, del=[...had].filter(i=>!now.has(i)).length;
+    told=`방금 맞췄어요. 단어 ${BOOKS.w.items.length}개, 문장 ${BOOKS.s.items.length}개예요. `+(add||del?`다른 기기에서 ${[add&&`넣은 ${add}개를 가져왔어요`,del&&`지운 ${del}개를 뺐어요`].filter(Boolean).join('. ')}.`:
+      was!==text(all())?'다른 기기에서 고친 내용을 가져왔어요.':"새로 가져온 것은 없어요. 다른 기기에서 넣은 것이 안 보이면 그 기기에서도 앱을 열고 '지금 맞추기'를 눌러 주세요.");
+  }
+  paintSync();
 }
 /* 연결 화면 */
 const linkDlg=$('link');
@@ -3059,7 +3103,7 @@ linkDlg.querySelector('form').addEventListener('submit',async e=>{
     say(x instanceof SyncError?x.message:'연결하지 못했어요. 다시 눌러 주세요.');
   }finally{syncing=null;b.disabled=false;b.textContent='연결';paintSync();if(queued) syncSoon()}
 });
-$('linkBtn').onclick=()=>{if(!hub||syncErr?.fix) openLink();else sync(true)};
+$('linkBtn').onclick=()=>{if(!hub||syncErr?.fix) openLink();else syncNow()};
 $('demoLink').onclick=openLink;
 $('syncNote').lastElementChild.onclick=()=>$('menuBtn').click();
 $('linkOff').onclick=()=>{
@@ -3131,6 +3175,7 @@ let touched=false, ready=false;
 for(const t of ['pointerdown','keydown']) addEventListener(t,()=>{touched=true},{once:true,capture:true});
 function newVersion(){                                          // 안 만졌으면 바로 새 버전으로, 쓰는 중이면 앱에 다시 돌아올 때
   if(call||job||voice||seen&&ui.view==='call'){ready=true;return}   // 통화 중이거나 말하는 중, 통화 결과를 보는 중에는 새로 열지 않고 다음에 돌아올 때
+  if(syncing){syncing.then(newVersion);return}                   // 올리는 도중에 끊지 않는다. 맞추기는 길어도 1분 안에 끝난다
   const free=!document.querySelector('dialog[open]'), now=Date.now();
   if(free&&(!touched||ready)&&!(now-ui.reloadAt<6e4)){ui.reloadAt=now;saveUi();location.reload();return}
   if(!ready) toast('새 버전이 준비됐어요.','적용',()=>location.reload());
